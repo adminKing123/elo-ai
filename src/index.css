@@ -1,0 +1,83 @@
+:root {
+  --emo-green: #00ff66;
+  --emo-green-glow: rgba(0, 255, 102, 0.6);
+  --emo-dark-green: rgba(0, 255, 102, 0.15);
+  --bg-black: #050505;
+  --scrollbar-track: rgba(0, 255, 102, 0.06);
+  --scrollbar-thumb: rgba(0, 255, 102, 0.28);
+  --scrollbar-thumb-hover: rgba(0, 255, 102, 0.48);
+  --scrollbar-thumb-active: rgba(0, 255, 102, 0.65);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Share Tech Mono', monospace;
+  background-color: var(--bg-black);
+  color: var(--emo-green);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+input,
+textarea,
+.talk-input,
+.logs-panel,
+.log-row {
+  user-select: text;
+}
+
+/* Scrollbars — Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+/* Scrollbars — Chromium / Safari */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+  border-radius: 99px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(0, 255, 102, 0.35), rgba(0, 204, 255, 0.25));
+  border: 1px solid rgba(0, 255, 102, 0.22);
+  border-radius: 99px;
+  box-shadow: inset 0 0 6px rgba(0, 255, 102, 0.12);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--scrollbar-thumb-hover), rgba(0, 204, 255, 0.38));
+  border-color: rgba(0, 255, 102, 0.4);
+}
+
+*::-webkit-scrollbar-thumb:active {
+  background: linear-gradient(180deg, var(--scrollbar-thumb-active), rgba(0, 204, 255, 0.5));
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.logs-panel-body,
+.logs-memory,
+.config-panel-body {
+  scrollbar-gutter: stable;
+}

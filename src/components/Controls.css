@@ -1,0 +1,244 @@
+.controls {
+  width: 100%;
+  max-width: 640px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.controls-section {
+  padding: 10px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 12px;
+  border: 1px solid rgba(0, 255, 102, 0.25);
+}
+
+.controls-heading {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: #00ff66;
+}
+
+.action-heading {
+  color: #00ccff;
+}
+
+.controls-count {
+  color: rgba(0, 255, 102, 0.55);
+}
+
+.action-count {
+  color: rgba(0, 204, 255, 0.55);
+}
+
+.controls-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.emotions-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.actions-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 8px;
+}
+
+.btn-cyber {
+  background-color: rgba(5, 15, 8, 0.85);
+  border: 1px solid rgba(0, 255, 102, 0.3);
+  color: var(--emo-green);
+  transition: all 0.2s ease;
+  text-shadow: 0 0 5px var(--emo-green-glow);
+  border-radius: 8px;
+  padding: 8px 6px;
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.btn-cyber:hover {
+  background-color: var(--emo-green);
+  color: #000;
+  box-shadow: 0 0 15px var(--emo-green-glow);
+  text-shadow: none;
+  transform: translateY(-2px);
+}
+
+.btn-cyber.active {
+  background-color: var(--emo-green);
+  color: #000;
+  border-color: var(--emo-green);
+  box-shadow: 0 0 20px var(--emo-green-glow);
+  font-weight: bold;
+}
+
+.btn-action {
+  border-color: rgba(0, 204, 255, 0.4);
+  color: #00ccff;
+  text-shadow: 0 0 5px rgba(0, 204, 255, 0.6);
+}
+
+.btn-action:hover {
+  background-color: #00ccff;
+  color: #000;
+  box-shadow: 0 0 15px rgba(0, 204, 255, 0.8);
+}
+
+.talk-row {
+  display: flex;
+  gap: 8px;
+  padding: 4px;
+}
+
+.talk-input {
+  flex: 1;
+  background: rgba(0, 0, 0, 0.9);
+  border: 1px solid rgba(0, 255, 102, 0.35);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 11px;
+  color: #00ff66;
+  outline: none;
+  user-select: text;
+}
+
+.talk-input::placeholder {
+  color: rgba(0, 255, 102, 0.35);
+}
+
+.talk-input:focus {
+  border-color: #00ff66;
+}
+
+.talk-send {
+  padding: 8px 16px;
+  font-weight: bold;
+}
+
+.talk-mic {
+  padding: 8px 12px;
+  font-size: 14px;
+  min-width: 44px;
+}
+
+.talk-stop {
+  padding: 8px 12px;
+  min-width: 56px;
+  border-color: rgba(255, 92, 92, 0.45);
+  color: #ff8a8a;
+  text-shadow: 0 0 5px rgba(255, 80, 80, 0.5);
+}
+
+.talk-stop:hover:not(:disabled) {
+  background-color: #ff6b6b;
+  color: #000;
+  box-shadow: 0 0 15px rgba(255, 80, 80, 0.7);
+}
+
+.talk-stop:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.talk-stop.active {
+  border-color: #ff6b6b;
+}
+
+.sound-toggle {
+  align-self: center;
+  padding: 8px 20px;
+  font-size: 11px;
+}
+
+.btn-config {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  border-color: rgba(255, 209, 0, 0.45);
+  color: #ffd100;
+  text-shadow: 0 0 5px rgba(255, 209, 0, 0.5);
+}
+
+.btn-config:hover {
+  background-color: #ffd100;
+  color: #000;
+  box-shadow: 0 0 15px rgba(255, 209, 0, 0.7);
+}
+
+@media (max-width: 640px) {
+  .controls {
+    gap: 10px;
+  }
+
+  .controls-section {
+    padding: 8px;
+  }
+
+  .controls-heading {
+    flex-wrap: wrap;
+    gap: 4px;
+    font-size: 10px;
+  }
+
+  .controls-count {
+    width: 100%;
+    text-align: right;
+  }
+
+  .emotions-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .btn-cyber {
+    min-height: 42px;
+    padding: 10px 6px;
+  }
+
+  .talk-row {
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .talk-input {
+    width: 100%;
+    font-size: 16px;
+    min-height: 48px;
+    padding: 10px 12px;
+  }
+
+  .talk-send,
+  .talk-mic,
+  .talk-stop {
+    width: 100%;
+    min-height: 48px;
+  }
+
+  .sound-toggle,
+  .btn-config {
+    width: 100%;
+    min-height: 48px;
+    align-self: stretch;
+  }
+}
+
+@media (max-width: 400px) {
+  .emotions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

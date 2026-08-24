@@ -1,0 +1,121 @@
+.config-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.config-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.config-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 80;
+  width: min(420px, 92vw);
+  height: 100%;
+  background: linear-gradient(180deg, #071108 0%, #050805 100%);
+  border-left: 1px solid rgba(0, 255, 102, 0.25);
+  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45);
+  transform: translateX(100%);
+  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+}
+
+.config-panel.open {
+  transform: translateX(0);
+}
+
+.config-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid rgba(0, 255, 102, 0.15);
+}
+
+.config-panel-label {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: rgba(0, 255, 102, 0.65);
+}
+
+.config-panel-status {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: #00ff66;
+  text-shadow: 0 0 8px rgba(0, 255, 102, 0.6);
+}
+
+.config-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 255, 102, 0.3);
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--emo-green);
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.config-close:hover {
+  background: var(--emo-green);
+  color: #000;
+}
+
+.config-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.config-panel-body .controls {
+  max-width: none;
+}
+
+@media (max-width: 640px) {
+  .config-panel {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .config-panel-header {
+    padding:
+      max(16px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      12px
+      max(16px, env(safe-area-inset-left));
+  }
+
+  .config-panel-status {
+    font-size: 12px;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+
+  .config-panel-body {
+    padding:
+      12px
+      max(12px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+
+  .config-close {
+    width: 40px;
+    height: 40px;
+  }
+}
