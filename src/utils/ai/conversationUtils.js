@@ -124,6 +124,7 @@ export function buildEloReplyResult({
     usedMcp: resolved.usedMcp,
     mcpToolsUsed: resolved.mcpToolsUsed || [],
     contentTabs: resolved.contentTabs || [],
+    mascotActions: resolved.mascotActions || [],
     memory: trimmed.memory,
     history: [...trimmed.history, userMessage, assistantMessage],
     trimmed: trimmed.trimmed,

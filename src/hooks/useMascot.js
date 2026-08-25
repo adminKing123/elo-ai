@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { playEmotionSound, playRoboVoiceTone, playSound } from '../utils/audio'
 import { getEloAiDisplayName } from '../utils/eloChat'
 import { sanitizeSpokenText } from '../utils/eloText'
+import { MASCOT_ACTIONS } from '../constants/elo'
 
 const PRESET_PHRASES = [
   'HELLO HUMAN! I AM ELO.',
@@ -26,6 +27,15 @@ const EMOTIONS = [
   'dizzy',
 ]
 
+const ACTION_HOLD_MS = {
+  wink: 700,
+  scan: 3700,
+  glitch: 1300,
+  dance: 2500,
+  shower: 5600,
+  poke: 900,
+}
+
 export function useMascot() {
   const [emotion, setEmotionState] = useState('neutral')
   const [moodText, setMoodText] = useState('NEUTRAL // ACTIVE')
@@ -47,6 +57,9 @@ export function useMascot() {
   const activeEmotionRef = useRef('neutral')
   const isSpeakingRef = useRef(false)
   const isShoweringRef = useRef(false)
+  const isDancingRef = useRef(false)
+  const actionQueueRef = useRef([])
+  const actionTimerRef = useRef(null)
   const danceIntervalRef = useRef(null)
   const speechTimeoutRef = useRef(null)
   const speakIntervalRef = useRef(null)
@@ -85,6 +98,7 @@ export function useMascot() {
 
   const clearSpecialModes = useCallback(() => {
     setIsDancing(false)
+    isDancingRef.current = false
     setWinkSide(null)
     setThermalState(null)
     setIsScanning(false)
@@ -216,11 +230,12 @@ export function useMascot() {
   }, [addTimer, clearSpecialModes, soundEnabled])
 
   const handleDance = useCallback(() => {
-    if (isDancing) {
+    if (isDancingRef.current) {
       clearSpecialModes()
       return
     }
     clearSpecialModes()
+    isDancingRef.current = true
     setIsDancing(true)
     setMoodText('DANCE // PARTY MODE')
 
@@ -230,7 +245,7 @@ export function useMascot() {
       playSound('beep', soundEnabled, notes[noteIdx % notes.length])
       noteIdx++
     }, 180)
-  }, [clearSpecialModes, isDancing, soundEnabled])
+  }, [clearSpecialModes, soundEnabled])
 
   const handleShower = useCallback(() => {
     if (isShoweringRef.current) return
@@ -293,7 +308,49 @@ export function useMascot() {
     )
   }, [addTimer, setEmotion, soundEnabled])
 
+  const stopActionQueue = useCallback(() => {
+    if (actionTimerRef.current) {
+      clearTimeout(actionTimerRef.current)
+      actionTimerRef.current = null
+    }
+    actionQueueRef.current = []
+  }, [])
+
+  const performMascotActions = useCallback(
+    (names) => {
+      stopActionQueue()
+      const list = (Array.isArray(names) ? names : [names])
+        .map((value) => String(value || '').trim().toLowerCase())
+        .filter((value) => MASCOT_ACTIONS.includes(value))
+      if (!list.length) return
+
+      const run = (action) => {
+        if (action === 'wink') handleWink()
+        else if (action === 'scan') handleScan()
+        else if (action === 'glitch') handleGlitch()
+        else if (action === 'dance') {
+          if (!isDancingRef.current) handleDance()
+        } else if (action === 'shower') handleShower()
+        else if (action === 'poke') handlePoke()
+      }
+
+      const drain = () => {
+        const next = actionQueueRef.current.shift()
+        if (!next) return
+        run(next)
+        if (!actionQueueRef.current.length) return
+        actionTimerRef.current = setTimeout(drain, ACTION_HOLD_MS[next] || 800)
+        addTimer(actionTimerRef.current)
+      }
+
+      actionQueueRef.current = list
+      drain()
+    },
+    [addTimer, handleDance, handleGlitch, handlePoke, handleScan, handleShower, handleWink, stopActionQueue],
+  )
+
   const handleReset = useCallback(() => {
+    stopActionQueue()
     clearAllTimers()
     clearSpecialModes()
     isSpeakingRef.current = false
@@ -306,7 +363,7 @@ export function useMascot() {
     setShowerDrops([])
     setEmotion('neutral')
     setMoodText('NEUTRAL // READY')
-  }, [clearAllTimers, clearSpecialModes, setEmotion])
+  }, [clearAllTimers, clearSpecialModes, setEmotion, stopActionQueue])
 
 
   const handleSpeak = useCallback(() => {
@@ -472,6 +529,7 @@ export function useMascot() {
     handleReset,
     handleSpeak,
     handleSendTalk,
+    performMascotActions,
     emotion,
     applyAiEmotion,
     setAiProviderLabel,

@@ -11,6 +11,7 @@ import {
   buildOpenAiEmotionTool,
   EXPRESS_EMOTIONS_NAME,
 } from './expressEmotionsTool'
+import { buildOpenAiActionTool } from './performActionTool'
 import { buildOpenAiShowContentTool } from './showContentTool'
 import { executeToolCalls } from './toolLoop'
 
@@ -166,6 +167,7 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
   let emotionToolCalled = false
   const mcpToolsUsed = []
   const contentTabs = []
+  const mascotActions = []
 
   for (let step = 0; step < 8; step += 1) {
     const body = {
@@ -178,6 +180,7 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
     if (!compound) {
       body.tools = [
         buildOpenAiEmotionTool(),
+        buildOpenAiActionTool(),
         buildOpenAiShowContentTool(),
         ...(catalog?.openAiTools || []),
       ]
@@ -217,6 +220,9 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
       }
       if (executed.contentItems?.length) {
         contentTabs.push(...executed.contentItems)
+      }
+      if (executed.mascotActions?.length) {
+        mascotActions.push(...executed.mascotActions)
       }
 
       workingMessages = [
@@ -259,6 +265,7 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
     usedMcp: mcpToolsUsed.length > 0,
     mcpToolsUsed: [...new Set(mcpToolsUsed)],
     contentTabs,
+    mascotActions,
   }
 }
 

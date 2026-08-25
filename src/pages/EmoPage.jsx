@@ -46,6 +46,7 @@ function EmoPage() {
     },
     onStatus: mascot.setVoiceStatus,
     onContentTabs: handleContentTabs,
+    onMascotActions: mascot.performMascotActions,
   })
 
   const { setAiProviderLabel } = mascot
@@ -62,12 +63,6 @@ function EmoPage() {
     elo.interruptSpeaking('config')
     setConfigOpen(false)
     navigate('/setup/ai?update=1')
-  }
-
-  const handleReset = () => {
-    elo.interruptSpeaking('reset')
-    mascot.handleReset()
-    contentStack.clearStack()
   }
 
   const extraMascotClass = [
@@ -202,14 +197,12 @@ function EmoPage() {
           speaking={elo.speaking}
           sttSupported={elo.sttSupported}
           onEmotion={mascot.handleEmotionClick}
-          onSpeak={elo.greet}
           onWink={mascot.handleWink}
           onScan={mascot.handleScan}
           onGlitch={mascot.handleGlitch}
           onDance={mascot.handleDance}
           onShower={mascot.handleShower}
           onPoke={mascot.handlePoke}
-          onReset={handleReset}
           onSendTalk={elo.sendUserMessage}
           onToggleSound={() => mascot.setSoundEnabled((value) => !value)}
           onToggleMic={elo.toggleMic}

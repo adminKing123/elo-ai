@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CONTEXT_TOKEN_BUDGET, ELO_GREET_CUE } from '../constants/elo'
+import { CONTEXT_TOKEN_BUDGET } from '../constants/elo'
 import { speakWithElevenLabs, stopElevenLabsTts } from '../utils/elevenlabsTts'
 import { generateEloReply, getEloAiDisplayName } from '../utils/eloChat'
 import { decodeMcpToolName } from '../constants/mcpServers'
@@ -34,6 +34,7 @@ export function useEloConversation({
   onSpeakingChange,
   onStatus,
   onContentTabs,
+  onMascotActions,
 }) {
   const [logs, setLogs] = useState(() => [
     createLog('system', `Elo online. ${getEloAiDisplayName()} + ElevenLabs ready.`),
@@ -171,6 +172,11 @@ export function useEloConversation({
           addLog('system', `Content tabs opened: ${contentTabs.length}`)
         }
 
+        if (reply.mascotActions?.length) {
+          onMascotActions?.(reply.mascotActions)
+          addLog('system', `Mascot action: ${reply.mascotActions.join(' · ')}`)
+        }
+
         const usage = reply.usage || {}
         const totalTokens =
           usage.totalTokenCount ||
@@ -259,6 +265,7 @@ export function useEloConversation({
       addLog,
       onContentTabs,
       onEmotion,
+      onMascotActions,
       onSpeakingChange,
       onSpeechText,
       onSpeechWords,
@@ -337,10 +344,6 @@ export function useEloConversation({
     interruptSpeaking('stop')
   }, [interruptSpeaking, thinking])
 
-  const greet = useCallback(() => {
-    sendUserMessage(ELO_GREET_CUE, { hidden: true, source: 'system' })
-  }, [sendUserMessage])
-
   const clearLogs = useCallback(() => {
     setLogs([createLog('system', 'Logs cleared.')])
   }, [])
@@ -382,7 +385,6 @@ export function useEloConversation({
     aiProvider,
     addLog,
     sendUserMessage,
-    greet,
     toggleMic,
     stopSpeaking,
     interruptSpeaking,

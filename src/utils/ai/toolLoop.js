@@ -1,4 +1,5 @@
 import { EXPRESS_EMOTIONS_NAME, buildEmotionToolResultContent, parseEmotionToolArgs } from './expressEmotionsTool'
+import { PERFORM_ACTION_NAME, buildActionToolResultContent, parseActionToolArgs } from './performActionTool'
 import { SHOW_CONTENT_NAME, buildShowContentToolResultContent, parseShowContentArgs } from './showContentTool'
 import { executeMcpTool, isMcpToolName } from '../mcp/mcpToolCatalog'
 import { normalizeEmotions } from '../eloText'
@@ -6,6 +7,7 @@ import { normalizeEmotions } from '../eloText'
 export async function executeToolCalls(calls, signal) {
   const mcpUsed = []
   const contentItems = []
+  const mascotActions = []
   let emotions = null
   let emotionToolCalled = false
 
@@ -22,6 +24,17 @@ export async function executeToolCalls(calls, signal) {
         name,
         id: call.id,
         content: buildEmotionToolResultContent(),
+      })
+      continue
+    }
+
+    if (name === PERFORM_ACTION_NAME) {
+      const actions = parseActionToolArgs(rawArgs)
+      mascotActions.push(...actions)
+      responses.push({
+        name,
+        id: call.id,
+        content: buildActionToolResultContent(actions),
       })
       continue
     }
@@ -60,6 +73,7 @@ export async function executeToolCalls(calls, signal) {
     responses,
     emotions,
     emotionToolCalled,
+    mascotActions,
     mcpUsed,
     contentItems,
   }

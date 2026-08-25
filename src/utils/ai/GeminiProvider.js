@@ -18,6 +18,9 @@ import {
   EXPRESS_EMOTIONS_NAME,
 } from './expressEmotionsTool'
 import {
+  buildGeminiActionTool,
+} from './performActionTool'
+import {
   buildGeminiShowContentTool,
 } from './showContentTool'
 import { collectGeminiFunctionCalls, executeToolCalls } from './toolLoop'
@@ -90,10 +93,12 @@ function buildGeminiContents(history, memory, userText) {
 
 function buildGeminiToolBundle(catalog) {
   const emotionDecls = buildGeminiEmotionTool().functionDeclarations || []
+  const actionDecls = buildGeminiActionTool().functionDeclarations || []
   const showContentDecls = buildGeminiShowContentTool().functionDeclarations || []
   return {
     functionDeclarations: [
       ...emotionDecls,
+      ...actionDecls,
       ...showContentDecls,
       ...(catalog?.geminiDeclarations || []),
     ],
@@ -268,6 +273,7 @@ async function resolveReply(apiKey, geminiContents, signal) {
   let emotionToolCalled = false
   const mcpToolsUsed = []
   const contentTabs = []
+  const mascotActions = []
 
   for (let step = 0; step < 8; step += 1) {
     const result = await generateWithFallback(apiKey, workingContents, signal, {
@@ -301,6 +307,9 @@ async function resolveReply(apiKey, geminiContents, signal) {
       }
       if (executed.contentItems?.length) {
         contentTabs.push(...executed.contentItems)
+      }
+      if (executed.mascotActions?.length) {
+        mascotActions.push(...executed.mascotActions)
       }
 
       workingContents = buildToolFollowUpContents(
@@ -338,6 +347,7 @@ async function resolveReply(apiKey, geminiContents, signal) {
     usedMcp: mcpToolsUsed.length > 0,
     mcpToolsUsed: [...new Set(mcpToolsUsed)],
     contentTabs,
+    mascotActions,
   }
 }
 

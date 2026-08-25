@@ -25,14 +25,12 @@ function Controls({
   speaking,
   sttSupported,
   onEmotion,
-  onSpeak,
   onWink,
   onScan,
   onGlitch,
   onDance,
   onShower,
   onPoke,
-  onReset,
   onSendTalk,
   onToggleSound,
   onToggleMic,
@@ -74,12 +72,9 @@ function Controls({
       <section className="controls-section">
         <div className="controls-heading action-heading">
           <span>ACTION COMMANDS</span>
-          <span className="controls-count action-count">ACTIONS (8)</span>
+          <span className="controls-count action-count">ACTIONS (6)</span>
         </div>
         <div className="controls-grid actions-grid">
-          <button type="button" className="btn-cyber btn-action" onClick={onSpeak}>
-            SPEAK
-          </button>
           <button type="button" className="btn-cyber btn-action" onClick={onWink}>
             WINK
           </button>
@@ -101,9 +96,6 @@ function Controls({
           </button>
           <button type="button" className="btn-cyber btn-action" onClick={onPoke}>
             POKE
-          </button>
-          <button type="button" className="btn-cyber btn-action" onClick={onReset}>
-            RESET
           </button>
         </div>
 

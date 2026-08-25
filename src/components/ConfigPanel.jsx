@@ -15,14 +15,12 @@ function ConfigPanel({
   speaking,
   sttSupported,
   onEmotion,
-  onSpeak,
   onWink,
   onScan,
   onGlitch,
   onDance,
   onShower,
   onPoke,
-  onReset,
   onSendTalk,
   onToggleSound,
   onToggleMic,
@@ -75,14 +73,12 @@ function ConfigPanel({
             speaking={speaking}
             sttSupported={sttSupported}
             onEmotion={onEmotion}
-            onSpeak={onSpeak}
             onWink={onWink}
             onScan={onScan}
             onGlitch={onGlitch}
             onDance={onDance}
             onShower={onShower}
             onPoke={onPoke}
-            onReset={onReset}
             onSendTalk={onSendTalk}
             onToggleSound={onToggleSound}
             onToggleMic={onToggleMic}
