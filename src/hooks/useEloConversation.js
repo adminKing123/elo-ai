@@ -3,10 +3,13 @@ import { CONTEXT_TOKEN_BUDGET, ELO_GREET_CUE } from '../constants/elo'
 import { speakWithElevenLabs, stopElevenLabsTts } from '../utils/elevenlabsTts'
 import { generateEloReply, getEloAiDisplayName } from '../utils/eloChat'
 import { AI_PROVIDER_GROQ, AI_PROVIDER_OPTIONS, normalizeAiProviderId } from '../constants/aiProviders'
+import { decodeMcpToolName } from '../constants/mcpServers'
 import {
   getAiProviderId,
   getElevenLabsApiKey,
   getElevenLabsVoiceId,
+  getEnabledMcpServers,
+  getMcpServers,
   hasGroqKey,
   hasGeminiKey,
   saveAiProvider,
@@ -144,6 +147,18 @@ export function useEloConversation({
             reply.webQueries.length
               ? `Web used: ${reply.webQueries.slice(0, 4).join(' · ')}`
               : 'Web grounding used.',
+          )
+        }
+
+        if (reply.usedMcp) {
+          const toolLabels = (reply.mcpToolsUsed || [])
+            .map((name) => decodeMcpToolName(name)?.toolName || name)
+            .slice(0, 4)
+          addLog(
+            'mcp',
+            toolLabels.length
+              ? `MCP used: ${toolLabels.join(' · ')}`
+              : 'MCP tools used.',
           )
         }
 
@@ -377,6 +392,8 @@ export function useEloConversation({
     sttError: speech.error,
     aiProvider,
     aiProviderOptions: AI_PROVIDER_OPTIONS,
+    mcpEnabledCount: getEnabledMcpServers().length,
+    mcpTotalCount: getMcpServers().length,
     changeAiProvider,
     addLog,
     sendUserMessage,

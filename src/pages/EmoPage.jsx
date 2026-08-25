@@ -161,6 +161,8 @@ function EmoPage() {
           aiProvider={elo.aiProvider}
           aiProviderOptions={elo.aiProviderOptions}
           onAiProviderChange={handleAiProviderChange}
+          mcpEnabledCount={elo.mcpEnabledCount}
+          mcpTotalCount={elo.mcpTotalCount}
         />
       </div>
     </>

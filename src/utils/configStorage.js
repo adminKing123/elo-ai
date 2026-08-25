@@ -3,6 +3,7 @@ import {
   DEFAULT_AI_PROVIDER,
   normalizeAiProviderId,
 } from '../constants/aiProviders'
+import { sanitizeMcpServer } from '../constants/mcpServers'
 import { DEFAULT_GEMINI_MODEL, normalizeGeminiModelId } from '../constants/geminiModels'
 import { DEFAULT_GROQ_MODEL, normalizeGroqModelId } from '../constants/groqModels'
 
@@ -14,6 +15,7 @@ const STORAGE_KEYS = {
   groqModelId: 'mascotai_groq_model_id',
   elevenLabsApiKey: 'mascotai_elevenlabs_api_key',
   elevenLabsVoiceId: 'mascotai_elevenlabs_voice_id',
+  mcpServers: 'mascotai_mcp_servers',
 }
 
 export function getAiProviderId() {
@@ -54,6 +56,29 @@ export function getActiveAiModelId() {
 
 export function getElevenLabsApiKey() {
   return localStorage.getItem(STORAGE_KEYS.elevenLabsApiKey) || ''
+}
+
+export function getMcpServers() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.mcpServers)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.map(sanitizeMcpServer)
+  } catch {
+    return []
+  }
+}
+
+export function getEnabledMcpServers() {
+  return getMcpServers().filter((server) => server.enabled && server.url)
+}
+
+export function saveMcpServers(servers) {
+  const normalized = Array.isArray(servers)
+    ? servers.map(sanitizeMcpServer).filter((server) => server.name || server.url)
+    : []
+  localStorage.setItem(STORAGE_KEYS.mcpServers, JSON.stringify(normalized))
 }
 
 export function getElevenLabsVoiceId() {

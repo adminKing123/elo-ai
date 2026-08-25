@@ -6,9 +6,9 @@ import { getGeminiModelId } from '../configStorage'
 import {
   estimateTokens,
   historyContent,
-  normalizeEmotions,
   sanitizeSpokenText,
 } from '../eloText'
+import { appendMcpPrompt, loadMcpToolCatalog } from '../mcp/mcpToolCatalog'
 import {
   buildEloReplyResult,
   trimConversationContext,
@@ -16,8 +16,8 @@ import {
 import {
   buildGeminiEmotionTool,
   EXPRESS_EMOTIONS_NAME,
-  parseEmotionToolArgs,
 } from './expressEmotionsTool'
+import { collectGeminiFunctionCalls, executeToolCalls } from './toolLoop'
 
 function extractPartText(parts = []) {
   return parts
@@ -85,26 +85,21 @@ function buildGeminiContents(history, memory, userText) {
   return contents
 }
 
-function parseGeminiParts(parts = []) {
-  let text = ''
-  let functionCall = null
-
-  for (const part of parts) {
-    if (part?.text && !part.thought) text += part.text
-    if (part?.functionCall?.name === EXPRESS_EMOTIONS_NAME) {
-      functionCall = part.functionCall
-    }
+function buildGeminiToolBundle(catalog) {
+  const emotionDecls = buildGeminiEmotionTool().functionDeclarations || []
+  return {
+    functionDeclarations: [...emotionDecls, ...(catalog?.geminiDeclarations || [])],
   }
+}
 
-  const emotions = functionCall
-    ? normalizeEmotions(parseEmotionToolArgs(functionCall.args))
-    : ['neutral']
+function parseGeminiParts(parts = []) {
+  const { calls, text } = collectGeminiFunctionCalls(parts)
+  const emotionCall = calls.find((call) => call.name === EXPRESS_EMOTIONS_NAME)
 
   return {
     text: sanitizeSpokenText(text),
-    emotions,
-    functionCall,
-    emotionToolCalled: Boolean(functionCall),
+    functionCalls: calls,
+    emotionToolCalled: Boolean(emotionCall),
   }
 }
 
@@ -115,7 +110,7 @@ function unwrapCandidate(payload) {
   const blockReason = payload?.promptFeedback?.blockReason
   const finishReason = candidate?.finishReason
 
-  if (!parsed.text && !parsed.functionCall) {
+  if (!parsed.text && !parsed.functionCalls.length) {
     if (blockReason) {
       throw new Error(`Gemini blocked the prompt (${blockReason}).`)
     }
@@ -145,7 +140,12 @@ function unwrapCandidate(payload) {
   }
 }
 
-async function generateWithFallback(apiKey, geminiContents, signal, maxOutputTokens = 1024) {
+async function generateWithFallback(
+  apiKey,
+  geminiContents,
+  signal,
+  { catalog, systemPrompt, maxOutputTokens = 1024 } = {},
+) {
   const attempts = [
     { withUrlContext: true, thinking: true },
     { withUrlContext: false, thinking: true },
@@ -157,9 +157,9 @@ async function generateWithFallback(apiKey, geminiContents, signal, maxOutputTok
   for (const attempt of attempts) {
     try {
       const body = {
-        systemInstruction: { parts: [{ text: ELO_SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: systemPrompt || ELO_SYSTEM_PROMPT }] },
         contents: geminiContents,
-        tools: [{ google_search: {} }, buildGeminiEmotionTool()],
+        tools: [{ google_search: {} }, buildGeminiToolBundle(catalog)],
         generationConfig: {
           temperature: 0.85,
           maxOutputTokens,
@@ -186,26 +186,24 @@ async function generateWithFallback(apiKey, geminiContents, signal, maxOutputTok
   throw lastError || new Error('Gemini request failed.')
 }
 
-function buildEmotionFollowUpContents(geminiContents, functionCall) {
+function buildToolFollowUpContents(geminiContents, functionCalls, toolResponses) {
   return [
     ...geminiContents,
     {
       role: 'model',
-      parts: [{ functionCall }],
+      parts: functionCalls.map((functionCall) => ({ functionCall })),
     },
     {
       role: 'user',
-      parts: [
-        {
-          functionResponse: {
-            name: EXPRESS_EMOTIONS_NAME,
-            response: {
-              ok: true,
-              message: 'Expression applied. Reply with only the words Elo should speak aloud.',
-            },
-          },
+      parts: toolResponses.map((response) => ({
+        functionResponse: {
+          name: response.name,
+          response:
+            typeof response.content === 'string'
+              ? JSON.parse(response.content)
+              : response.content,
         },
-      ],
+      })),
     },
   ]
 }
@@ -235,11 +233,16 @@ async function extractEmotionsFromText(apiKey, text, signal) {
 
   const payload = await postGemini(apiKey, body, signal)
   const parts = payload?.candidates?.[0]?.content?.parts || []
-  const parsed = parseGeminiParts(parts)
-  return parsed.emotionToolCalled ? parsed.emotions : ['neutral']
+  const { calls } = collectGeminiFunctionCalls(parts)
+  const emotionCall = calls.find((call) => call.name === EXPRESS_EMOTIONS_NAME)
+  if (!emotionCall) return ['neutral']
+  const executed = await executeToolCalls([emotionCall], signal)
+  return executed.emotions || ['neutral']
 }
 
 async function resolveReply(apiKey, geminiContents, signal) {
+  const catalog = await loadMcpToolCatalog(signal)
+  const systemPrompt = appendMcpPrompt(ELO_SYSTEM_PROMPT, catalog)
   let workingContents = geminiContents
   let emotions = ['neutral']
   let text = ''
@@ -247,29 +250,45 @@ async function resolveReply(apiKey, geminiContents, signal) {
   let webQueries = []
   let usedWeb = false
   let emotionToolCalled = false
+  const mcpToolsUsed = []
 
-  for (let step = 0; step < 3; step += 1) {
-    const result = await generateWithFallback(apiKey, workingContents, signal)
+  for (let step = 0; step < 8; step += 1) {
+    const result = await generateWithFallback(apiKey, workingContents, signal, {
+      catalog,
+      systemPrompt,
+    })
     usage = result.usage
     webQueries = [...new Set([...webQueries, ...result.webQueries])]
     usedWeb = usedWeb || result.usedWeb
 
-    if (result.parsed.emotionToolCalled) {
-      emotionToolCalled = true
-      emotions = result.parsed.emotions
+    const { functionCalls } = result.parsed
+
+    if (functionCalls.length) {
+      const executed = await executeToolCalls(functionCalls, signal)
+      if (executed.emotionToolCalled) {
+        emotionToolCalled = true
+        emotions = executed.emotions || emotions
+      }
+      if (executed.mcpUsed.length) {
+        mcpToolsUsed.push(...executed.mcpUsed)
+      }
+
+      workingContents = buildToolFollowUpContents(
+        workingContents,
+        functionCalls,
+        executed.responses,
+      )
+
+      if (result.parsed.text) {
+        text = result.parsed.text
+        break
+      }
+      continue
     }
 
     if (result.parsed.text) {
       text = result.parsed.text
       break
-    }
-
-    if (result.parsed.functionCall) {
-      workingContents = buildEmotionFollowUpContents(
-        workingContents,
-        result.parsed.functionCall,
-      )
-      continue
     }
 
     break
@@ -285,6 +304,8 @@ async function resolveReply(apiKey, geminiContents, signal) {
     usage,
     webQueries,
     usedWeb,
+    usedMcp: mcpToolsUsed.length > 0,
+    mcpToolsUsed: [...new Set(mcpToolsUsed)],
   }
 }
 

@@ -20,6 +20,104 @@
     inset 0 0 20px rgba(0, 255, 102, 0.04);
 }
 
+.setup-card-wide {
+  max-width: 560px;
+}
+
+.setup-divider {
+  height: 1px;
+  margin: 24px 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(0, 255, 102, 0.35),
+    transparent
+  );
+}
+
+.setup-mcp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.setup-subtitle {
+  margin: 0;
+  font-size: 14px;
+  letter-spacing: 0.12em;
+  color: rgba(0, 255, 102, 0.85);
+}
+
+.mcp-servers-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mcp-servers-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mcp-add-btn {
+  align-self: flex-start;
+}
+
+.mcp-empty-hint {
+  margin: 0;
+}
+
+.mcp-server-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 255, 102, 0.2);
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.mcp-server-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mcp-enabled-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(0, 255, 102, 0.75);
+  cursor: pointer;
+}
+
+.mcp-enabled-toggle input {
+  accent-color: #00ff66;
+}
+
+.mcp-remove-btn {
+  border: none;
+  background: transparent;
+  color: rgba(255, 120, 120, 0.85);
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.mcp-remove-btn:hover:not(:disabled) {
+  color: #ff8a8a;
+}
+
+.mcp-status-line {
+  margin: 0;
+  color: rgba(0, 255, 102, 0.8);
+}
+
 .setup-step {
   margin: 0 0 6px;
   font-size: 11px;

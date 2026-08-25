@@ -3,16 +3,15 @@ import { DEFAULT_GROQ_MODEL, isGroqCompoundModel } from '../../constants/groqMod
 import { getGroqModelId } from '../configStorage'
 import {
   historyContent,
-  normalizeEmotions,
   sanitizeSpokenText,
 } from '../eloText'
+import { appendMcpPrompt, loadMcpToolCatalog } from '../mcp/mcpToolCatalog'
 import { buildEloReplyResult, trimConversationContext } from './conversationUtils'
 import {
-  buildEmotionToolResultContent,
   buildOpenAiEmotionTool,
   EXPRESS_EMOTIONS_NAME,
-  parseEmotionToolArgs,
 } from './expressEmotionsTool'
+import { executeToolCalls } from './toolLoop'
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const GROQ_EMOTION_MODEL = 'openai/gpt-oss-20b'
@@ -42,8 +41,8 @@ async function postGroq(apiKey, body, signal) {
   return payload
 }
 
-function buildGroqMessages(history, memory, userText) {
-  const messages = [{ role: 'system', content: ELO_SYSTEM_PROMPT }]
+function buildGroqMessages(history, memory, userText, systemPrompt) {
+  const messages = [{ role: 'system', content: systemPrompt }]
 
   if (memory) {
     messages.push({
@@ -68,22 +67,9 @@ function buildGroqMessages(history, memory, userText) {
 }
 
 function parseGroqMessage(message) {
-  let emotions = ['neutral']
-  let emotionToolCalled = false
-  const toolCalls = message?.tool_calls || []
-
-  for (const call of toolCalls) {
-    if (call?.function?.name === EXPRESS_EMOTIONS_NAME) {
-      emotionToolCalled = true
-      emotions = normalizeEmotions(parseEmotionToolArgs(call.function.arguments))
-    }
-  }
-
   return {
     text: sanitizeSpokenText(message?.content || ''),
-    emotions,
-    toolCalls,
-    emotionToolCalled,
+    toolCalls: message?.tool_calls || [],
     executedTools: message?.executed_tools || [],
   }
 }
@@ -92,17 +78,6 @@ function collectWebQueries(executedTools = []) {
   return executedTools
     .map((tool) => tool?.search_results?.query || tool?.arguments?.query || tool?.type)
     .filter(Boolean)
-}
-
-function buildGroqToolResponses(toolCalls = []) {
-  return toolCalls
-    .filter((call) => call?.function?.name === EXPRESS_EMOTIONS_NAME)
-    .map((call) => ({
-      role: 'tool',
-      tool_call_id: call.id,
-      name: call.function.name,
-      content: buildEmotionToolResultContent(),
-    }))
 }
 
 async function summarizeConversation({ apiKey, oldMessages, previousMemory, signal }) {
@@ -156,11 +131,13 @@ async function extractEmotionsFromText(apiKey, text, signal) {
     signal,
   )
 
-  const parsed = parseGroqMessage(payload.choices?.[0]?.message)
-  return parsed.emotionToolCalled ? parsed.emotions : ['neutral']
+  const message = payload.choices?.[0]?.message || {}
+  if (!message.tool_calls?.length) return ['neutral']
+  const executed = await executeToolCalls(message.tool_calls, signal)
+  return executed.emotions || ['neutral']
 }
 
-async function resolveReply(apiKey, modelId, messages, signal) {
+async function resolveReply(apiKey, modelId, messages, signal, catalog) {
   const compound = isGroqCompoundModel(modelId)
   let workingMessages = [...messages]
   let emotions = ['neutral']
@@ -169,8 +146,9 @@ async function resolveReply(apiKey, modelId, messages, signal) {
   let webQueries = []
   let usedWeb = false
   let emotionToolCalled = false
+  const mcpToolsUsed = []
 
-  for (let step = 0; step < 3; step += 1) {
+  for (let step = 0; step < 8; step += 1) {
     const body = {
       model: modelId,
       temperature: 0.85,
@@ -179,7 +157,7 @@ async function resolveReply(apiKey, modelId, messages, signal) {
     }
 
     if (!compound) {
-      body.tools = [buildOpenAiEmotionTool()]
+      body.tools = [buildOpenAiEmotionTool(), ...(catalog?.openAiTools || [])]
       body.tool_choice = 'auto'
     }
 
@@ -194,33 +172,39 @@ async function resolveReply(apiKey, modelId, messages, signal) {
       webQueries = [...new Set([...webQueries, ...collectWebQueries(parsed.executedTools)])]
     }
 
-    if (parsed.emotionToolCalled) {
-      emotionToolCalled = true
-      emotions = parsed.emotions
-    }
-
-    const emotionToolCalls = parsed.toolCalls.filter(
-      (call) => call?.function?.name === EXPRESS_EMOTIONS_NAME,
-    )
-
-    if (parsed.text) {
-      text = parsed.text
-      if (!emotionToolCalls.length) {
-        break
+    if (parsed.toolCalls.length) {
+      const executed = await executeToolCalls(parsed.toolCalls, signal)
+      if (executed.emotionToolCalled) {
+        emotionToolCalled = true
+        emotions = executed.emotions || emotions
       }
-    }
+      if (executed.mcpUsed.length) {
+        mcpToolsUsed.push(...executed.mcpUsed)
+      }
 
-    if (!compound && emotionToolCalls.length) {
       workingMessages = [
         ...workingMessages,
         message,
-        ...buildGroqToolResponses(emotionToolCalls),
+        ...executed.responses.map((response) => ({
+          role: 'tool',
+          tool_call_id: response.id,
+          name: response.name,
+          content: response.content,
+        })),
       ]
-      if (parsed.text) break
+
+      if (parsed.text) {
+        text = parsed.text
+        break
+      }
       continue
     }
 
-    if (parsed.text) break
+    if (parsed.text) {
+      text = parsed.text
+      break
+    }
+
     break
   }
 
@@ -234,6 +218,8 @@ async function resolveReply(apiKey, modelId, messages, signal) {
     usage,
     webQueries,
     usedWeb,
+    usedMcp: mcpToolsUsed.length > 0,
+    mcpToolsUsed: [...new Set(mcpToolsUsed)],
   }
 }
 
@@ -258,8 +244,10 @@ export class GroqProvider {
       summarize: summarizeConversation,
     })
 
-    const messages = buildGroqMessages(trimmed.history, trimmed.memory, userText)
-    const resolved = await resolveReply(apiKey, modelId, messages, signal)
+    const catalog = await loadMcpToolCatalog(signal)
+    const systemPrompt = appendMcpPrompt(ELO_SYSTEM_PROMPT, catalog)
+    const messages = buildGroqMessages(trimmed.history, trimmed.memory, userText, systemPrompt)
+    const resolved = await resolveReply(apiKey, modelId, messages, signal, catalog)
 
     return buildEloReplyResult({
       trimmed,

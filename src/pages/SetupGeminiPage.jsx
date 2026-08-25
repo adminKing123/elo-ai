@@ -29,6 +29,7 @@ import {
   saveGroqConfig,
 } from '../utils/configStorage'
 import { validateGeminiApiKey, validateGroqApiKey } from '../utils/validateApis'
+import McpServersEditor from '../components/McpServersEditor'
 import SetupInput from '../components/SetupInput'
 import './SetupPage.css'
 
@@ -105,7 +106,7 @@ function SetupGeminiPage() {
       <div className="scanlines" aria-hidden="true" />
 
       <div className="setup-page">
-        <div className="setup-card">
+        <div className="setup-card setup-card-wide">
           <p className="setup-step">{isUpdate ? 'UPDATE 01 / 02' : 'STEP 01 / 02'}</p>
           <h1 className="setup-title">AI PROVIDER</h1>
           <p className="setup-description">
@@ -255,6 +256,13 @@ function SetupGeminiPage() {
               </button>
             </div>
           </form>
+
+          <div className="setup-divider" aria-hidden="true" />
+
+          <section className="setup-mcp-section">
+            <h2 className="setup-subtitle">MCP SERVERS</h2>
+            <McpServersEditor disabled={loading} />
+          </section>
 
           <p className="setup-hint">
             {isGemini ? (

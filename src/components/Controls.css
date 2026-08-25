@@ -195,6 +195,14 @@
   box-shadow: 0 0 10px rgba(0, 255, 102, 0.35);
 }
 
+.mcp-controls-hint {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: rgba(0, 255, 102, 0.55);
+  letter-spacing: 0.04em;
+}
+
 @media (max-width: 640px) {
   .controls {
     gap: 10px;

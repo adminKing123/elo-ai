@@ -30,6 +30,8 @@ function ConfigPanel({
   aiProvider,
   aiProviderOptions,
   onAiProviderChange,
+  mcpEnabledCount,
+  mcpTotalCount,
 }) {
   return (
     <>
@@ -86,6 +88,8 @@ function ConfigPanel({
             aiProvider={aiProvider}
             aiProviderOptions={aiProviderOptions}
             onAiProviderChange={onAiProviderChange}
+            mcpEnabledCount={mcpEnabledCount}
+            mcpTotalCount={mcpTotalCount}
           />
         </div>
       </aside>

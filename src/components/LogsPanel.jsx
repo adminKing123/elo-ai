@@ -9,6 +9,7 @@ const SOURCE_LABELS = {
   tts: 'TTS',
   gemini: 'GEM',
   web: 'WEB',
+  mcp: 'MCP',
   error: 'ERR',
 }
 

@@ -40,6 +40,8 @@ function Controls({
   aiProvider,
   aiProviderOptions,
   onAiProviderChange,
+  mcpEnabledCount = 0,
+  mcpTotalCount = 0,
 }) {
   const [talkInput, setTalkInput] = useState('')
 
@@ -164,6 +166,22 @@ function Controls({
             </option>
           ))}
         </select>
+      </section>
+
+      <section className="controls-section">
+        <div className="controls-heading">
+          <span>MCP SERVERS</span>
+          <span className="controls-count">
+            {mcpEnabledCount}/{mcpTotalCount} ON
+          </span>
+        </div>
+        <p className="mcp-controls-hint">
+          {mcpTotalCount === 0
+            ? 'No MCP servers configured.'
+            : mcpEnabledCount === 0
+              ? 'MCP servers configured but none enabled.'
+              : `${mcpEnabledCount} server(s) active for tool calls.`}
+        </p>
       </section>
 
       <section className="controls-section">

@@ -120,6 +120,8 @@ export function buildEloReplyResult({
     usage: resolved.usage,
     webQueries: resolved.webQueries,
     usedWeb: resolved.usedWeb,
+    usedMcp: resolved.usedMcp,
+    mcpToolsUsed: resolved.mcpToolsUsed || [],
     memory: trimmed.memory,
     history: [...trimmed.history, userMessage, assistantMessage],
     trimmed: trimmed.trimmed,

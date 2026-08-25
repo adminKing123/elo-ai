@@ -212,6 +212,15 @@
   color: #ffd100;
 }
 
+.log-row.source-mcp {
+  border-color: rgba(180, 120, 255, 0.35);
+}
+
+.log-row.source-mcp .log-source,
+.log-row.source-mcp p {
+  color: #c9a0ff;
+}
+
 .log-row.source-error {
   border-color: rgba(255, 80, 80, 0.45);
 }
