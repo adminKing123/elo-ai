@@ -86,6 +86,128 @@
   max-width: none;
 }
 
+.config-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.config-overview-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.config-overview-title {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.1em;
+  color: #00ff66;
+}
+
+.config-overview-count {
+  font-weight: normal;
+  color: rgba(0, 255, 102, 0.55);
+}
+
+.config-overview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 255, 102, 0.2);
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.config-overview-card.active {
+  border-color: rgba(0, 255, 102, 0.45);
+}
+
+.config-overview-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #00ff66;
+}
+
+.config-overview-badge {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: rgba(0, 255, 102, 0.55);
+}
+
+.config-overview-card.active .config-overview-badge {
+  color: #00ff66;
+}
+
+.config-overview-row {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.config-overview-key {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(0, 255, 102, 0.5);
+  padding-top: 1px;
+}
+
+.config-overview-value {
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(0, 255, 102, 0.9);
+  word-break: break-word;
+}
+
+.config-overview-value code {
+  font-family: inherit;
+  font-size: 10px;
+  color: rgba(0, 255, 102, 0.75);
+}
+
+.config-overview-secret {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.config-overview-reveal {
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 255, 102, 0.25);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: rgba(0, 255, 102, 0.75);
+  font-family: inherit;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.config-overview-reveal:hover {
+  color: #00ff66;
+  border-color: rgba(0, 255, 102, 0.55);
+}
+
+.config-overview-empty {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(0, 255, 102, 0.5);
+}
+
 @media (max-width: 640px) {
   .config-panel {
     width: 100%;
@@ -117,5 +239,9 @@
   .config-close {
     width: 40px;
     height: 40px;
+  }
+
+  .config-overview-row {
+    grid-template-columns: 64px 1fr;
   }
 }

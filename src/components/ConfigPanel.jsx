@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Controls from './Controls'
 import './ConfigPanel.css'
 
@@ -27,17 +28,19 @@ function ConfigPanel({
   onToggleMic,
   onStop,
   onUpdateConfig,
-  aiProvider,
-  aiProviderOptions,
-  onAiProviderChange,
-  mcpEnabledCount,
-  mcpTotalCount,
 }) {
+  const [showOverview, setShowOverview] = useState(false)
+
+  const handleClose = () => {
+    setShowOverview(false)
+    onClose()
+  }
+
   return (
     <>
       <div
         className={`config-backdrop ${open ? 'open' : ''}`}
-        onClick={onClose}
+        onClick={handleClose}
         aria-hidden={!open}
       />
 
@@ -54,7 +57,7 @@ function ConfigPanel({
           <button
             type="button"
             className="config-close"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Close config panel"
           >
             ✕
@@ -85,11 +88,8 @@ function ConfigPanel({
             onToggleMic={onToggleMic}
             onStop={onStop}
             onUpdateConfig={onUpdateConfig}
-            aiProvider={aiProvider}
-            aiProviderOptions={aiProviderOptions}
-            onAiProviderChange={onAiProviderChange}
-            mcpEnabledCount={mcpEnabledCount}
-            mcpTotalCount={mcpTotalCount}
+            showingConfigView={showOverview}
+            onToggleConfigView={() => setShowOverview((current) => !current)}
           />
         </div>
       </aside>

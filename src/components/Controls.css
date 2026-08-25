@@ -176,6 +176,30 @@
   box-shadow: 0 0 15px rgba(255, 209, 0, 0.7);
 }
 
+.config-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.btn-config-view {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  border-color: rgba(0, 204, 255, 0.45);
+  color: #00ccff;
+  text-shadow: 0 0 5px rgba(0, 204, 255, 0.5);
+}
+
+.btn-config-view:hover,
+.btn-config-view.active {
+  background-color: #00ccff;
+  color: #000;
+  box-shadow: 0 0 15px rgba(0, 204, 255, 0.7);
+  text-shadow: none;
+}
+
 .provider-select {
   width: 100%;
   padding: 10px 12px;
@@ -257,10 +281,15 @@
   }
 
   .sound-toggle,
-  .btn-config {
+  .btn-config,
+  .btn-config-view {
     width: 100%;
     min-height: 48px;
     align-self: stretch;
+  }
+
+  .config-actions {
+    grid-template-columns: 1fr;
   }
 }
 

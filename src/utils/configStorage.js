@@ -127,6 +127,12 @@ export function isFullyConfigured() {
   return hasActiveAiKey() && hasElevenLabsConfig()
 }
 
+export function getIncompleteSetupPath() {
+  if (!hasActiveAiKey()) return '/setup/ai'
+  if (!hasElevenLabsConfig()) return '/setup/mcp'
+  return '/emo'
+}
+
 export function clearAllConfig() {
   Object.values(STORAGE_KEYS).forEach((key) => localStorage.removeItem(key))
 }

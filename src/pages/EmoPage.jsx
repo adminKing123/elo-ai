@@ -9,10 +9,7 @@ import { useContentStack } from '../hooks/useContentStack'
 import { useHorizontalSplit } from '../hooks/useHorizontalSplit'
 import { useMascot } from '../hooks/useMascot'
 import { useEloConversation } from '../hooks/useEloConversation'
-import {
-  hasActiveAiKey,
-  isFullyConfigured,
-} from '../utils/configStorage'
+import { getIncompleteSetupPath, isFullyConfigured } from '../utils/configStorage'
 import '../App.css'
 
 function EmoPage() {
@@ -58,28 +55,19 @@ function EmoPage() {
   }, [elo.aiProvider, setAiProviderLabel])
 
   if (!isFullyConfigured()) {
-    if (!hasActiveAiKey()) {
-      return <Navigate to="/setup/gemini" replace />
-    }
-    return <Navigate to="/setup/elevenlabs" replace />
+    return <Navigate to={getIncompleteSetupPath()} replace />
+  }
+
+  const handleUpdateConfig = () => {
+    elo.interruptSpeaking('config')
+    setConfigOpen(false)
+    navigate('/setup/ai?update=1')
   }
 
   const handleReset = () => {
     elo.interruptSpeaking('reset')
     mascot.handleReset()
     contentStack.clearStack()
-  }
-
-  const handleAiProviderChange = (nextProvider) => {
-    if (elo.changeAiProvider(nextProvider)) {
-      setAiProviderLabel(nextProvider)
-    }
-  }
-
-  const handleUpdateConfig = () => {
-    elo.interruptSpeaking('config')
-    setConfigOpen(false)
-    navigate('/setup/gemini?update=1')
   }
 
   const extraMascotClass = [
@@ -227,11 +215,6 @@ function EmoPage() {
           onToggleMic={elo.toggleMic}
           onStop={elo.stopSpeaking}
           onUpdateConfig={handleUpdateConfig}
-          aiProvider={elo.aiProvider}
-          aiProviderOptions={elo.aiProviderOptions}
-          onAiProviderChange={handleAiProviderChange}
-          mcpEnabledCount={elo.mcpEnabledCount}
-          mcpTotalCount={elo.mcpTotalCount}
         />
       </div>
     </>

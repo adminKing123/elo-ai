@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ConfigOverview from './ConfigOverview'
 import './Controls.css'
 
 const EMOTION_LABELS = {
@@ -37,11 +38,8 @@ function Controls({
   onToggleMic,
   onStop,
   onUpdateConfig,
-  aiProvider,
-  aiProviderOptions,
-  onAiProviderChange,
-  mcpEnabledCount = 0,
-  mcpTotalCount = 0,
+  showingConfigView = false,
+  onToggleConfigView,
 }) {
   const [talkInput, setTalkInput] = useState('')
 
@@ -152,45 +150,21 @@ function Controls({
 
       <section className="controls-section">
         <div className="controls-heading">
-          <span>AI PROVIDER</span>
-        </div>
-        <select
-          className="provider-select"
-          value={aiProvider}
-          onChange={(event) => onAiProviderChange?.(event.target.value)}
-          aria-label="AI provider"
-        >
-          {aiProviderOptions.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </section>
-
-      <section className="controls-section">
-        <div className="controls-heading">
-          <span>MCP SERVERS</span>
-          <span className="controls-count">
-            {mcpEnabledCount}/{mcpTotalCount} ON
-          </span>
-        </div>
-        <p className="mcp-controls-hint">
-          {mcpTotalCount === 0
-            ? 'No MCP servers configured.'
-            : mcpEnabledCount === 0
-              ? 'MCP servers configured but none enabled.'
-              : `${mcpEnabledCount} server(s) active for tool calls.`}
-        </p>
-      </section>
-
-      <section className="controls-section">
-        <div className="controls-heading">
           <span>API CONFIG</span>
         </div>
-        <button type="button" className="btn-cyber btn-config" onClick={onUpdateConfig}>
-          UPDATE CONFIG
-        </button>
+        <div className="config-actions">
+          <button
+            type="button"
+            className={`btn-cyber btn-config-view ${showingConfigView ? 'active' : ''}`}
+            onClick={onToggleConfigView}
+          >
+            {showingConfigView ? 'HIDE CONFIG' : 'VIEW CONFIG'}
+          </button>
+          <button type="button" className="btn-cyber btn-config" onClick={onUpdateConfig}>
+            UPDATE CONFIG
+          </button>
+        </div>
+        {showingConfigView && <ConfigOverview />}
       </section>
     </footer>
   )

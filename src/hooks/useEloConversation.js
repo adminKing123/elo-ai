@@ -2,18 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CONTEXT_TOKEN_BUDGET, ELO_GREET_CUE } from '../constants/elo'
 import { speakWithElevenLabs, stopElevenLabsTts } from '../utils/elevenlabsTts'
 import { generateEloReply, getEloAiDisplayName } from '../utils/eloChat'
-import { AI_PROVIDER_GROQ, AI_PROVIDER_OPTIONS, normalizeAiProviderId } from '../constants/aiProviders'
 import { decodeMcpToolName } from '../constants/mcpServers'
 import { createWebSearchTab } from '../utils/contentStack'
 import {
   getAiProviderId,
   getElevenLabsApiKey,
   getElevenLabsVoiceId,
-  getEnabledMcpServers,
-  getMcpServers,
-  hasGroqKey,
-  hasGeminiKey,
-  saveAiProvider,
 } from '../utils/configStorage'
 import { useSpeechToText, isLikelyEcho } from './useSpeechToText'
 
@@ -52,7 +46,7 @@ export function useEloConversation({
   const [lastUsage, setLastUsage] = useState(null)
   const [tokenEstimate, setTokenEstimate] = useState(0)
   const [lastReply, setLastReply] = useState('')
-  const [aiProvider, setAiProvider] = useState(() => getAiProviderId())
+  const [aiProvider] = useState(() => getAiProviderId())
 
   const turnIdRef = useRef(0)
   const abortRef = useRef(null)
@@ -362,27 +356,6 @@ export function useEloConversation({
     addLog('system', 'Conversation memory cleared.')
   }, [addLog, interruptSpeaking])
 
-  const changeAiProvider = useCallback(
-    (nextProvider) => {
-      const normalized = normalizeAiProviderId(nextProvider)
-      const hasKey = normalized === AI_PROVIDER_GROQ ? hasGroqKey() : hasGeminiKey()
-      if (!hasKey) {
-        addLog(
-          'error',
-          `No ${normalized} API key saved. Open Update Config to add one.`,
-          { level: 'error' },
-        )
-        return false
-      }
-
-      saveAiProvider(normalized)
-      setAiProvider(normalized)
-      addLog('system', `Switched AI provider to ${normalized}.`)
-      return true
-    },
-    [addLog],
-  )
-
   const contextPercent = useMemo(() => {
     const tokens =
       lastUsage?.promptTokenCount ||
@@ -407,10 +380,6 @@ export function useEloConversation({
     sttSupported: speech.supported,
     sttError: speech.error,
     aiProvider,
-    aiProviderOptions: AI_PROVIDER_OPTIONS,
-    mcpEnabledCount: getEnabledMcpServers().length,
-    mcpTotalCount: getMcpServers().length,
-    changeAiProvider,
     addLog,
     sendUserMessage,
     greet,
