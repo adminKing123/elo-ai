@@ -23,7 +23,7 @@ import {
 import {
   buildGeminiShowContentTool,
 } from './showContentTool'
-import { collectGeminiFunctionCalls, executeToolCalls } from './toolLoop'
+import { collectGeminiFunctionCalls, executeToolCalls, normalizeToolName } from './toolLoop'
 
 function extractPartText(parts = []) {
   return parts
@@ -107,7 +107,9 @@ function buildGeminiToolBundle(catalog) {
 
 function parseGeminiParts(parts = []) {
   const { calls, text } = collectGeminiFunctionCalls(parts)
-  const emotionCall = calls.find((call) => call.name === EXPRESS_EMOTIONS_NAME)
+  const emotionCall = calls.find(
+    (call) => normalizeToolName(call.name) === EXPRESS_EMOTIONS_NAME,
+  )
 
   return {
     text: sanitizeSpokenText(text),
@@ -116,9 +118,20 @@ function parseGeminiParts(parts = []) {
   }
 }
 
+function parseToolResponsePayload(content) {
+  if (content && typeof content === 'object') return content
+  if (typeof content !== 'string') return { result: content }
+  try {
+    return JSON.parse(content)
+  } catch {
+    return { result: content }
+  }
+}
+
 function unwrapCandidate(payload) {
   const candidate = payload?.candidates?.[0]
-  const parts = candidate?.content?.parts || []
+  const modelContent = candidate?.content || { role: 'model', parts: [] }
+  const parts = modelContent.parts || []
   const parsed = parseGeminiParts(parts)
   const blockReason = payload?.promptFeedback?.blockReason
   const finishReason = candidate?.finishReason
@@ -149,6 +162,7 @@ function unwrapCandidate(payload) {
 
   return {
     parsed,
+    modelContent,
     usage: payload.usageMetadata || {},
     webQueries: [...new Set(webQueries)],
     webSources,
@@ -167,27 +181,35 @@ async function generateWithFallback(
   { catalog, systemPrompt, maxOutputTokens = 1024 } = {},
 ) {
   const attempts = [
-    { withUrlContext: true, thinking: true },
-    { withUrlContext: false, thinking: true },
-    { withUrlContext: false, thinking: false },
+    { withSearch: true, withUrlContext: true, thinking: true, combineTools: true },
+    { withSearch: true, withUrlContext: false, thinking: true, combineTools: true },
+    { withSearch: true, withUrlContext: false, thinking: true, combineTools: false },
+    { withSearch: false, withUrlContext: false, thinking: true, combineTools: false },
+    { withSearch: false, withUrlContext: false, thinking: false, combineTools: false },
   ]
 
   let lastError = null
 
   for (const attempt of attempts) {
     try {
+      const tools = [buildGeminiToolBundle(catalog)]
+      if (attempt.withSearch) tools.unshift({ googleSearch: {} })
+      if (attempt.withUrlContext) tools.push({ urlContext: {} })
+
       const body = {
         systemInstruction: { parts: [{ text: systemPrompt || ELO_SYSTEM_PROMPT }] },
         contents: geminiContents,
-        tools: [{ google_search: {} }, buildGeminiToolBundle(catalog)],
+        tools,
         generationConfig: {
           temperature: 0.85,
           maxOutputTokens,
           thinkingConfig: attempt.thinking ? { thinkingBudget: 0 } : undefined,
         },
       }
-      if (attempt.withUrlContext) {
-        body.tools.push({ url_context: {} })
+      if (attempt.combineTools) {
+        body.toolConfig = {
+          includeServerSideToolInvocations: true,
+        }
       }
       if (!attempt.thinking) {
         delete body.generationConfig.thinkingConfig
@@ -206,58 +228,76 @@ async function generateWithFallback(
   throw lastError || new Error('Gemini request failed.')
 }
 
-function buildToolFollowUpContents(geminiContents, functionCalls, toolResponses) {
+function buildToolFollowUpContents(geminiContents, modelContent, functionCalls, toolResponses) {
+  const parts = toolResponses.map((response, index) => {
+    const call =
+      functionCalls.find((item) => item.id && item.id === response.id) ||
+      functionCalls.find((item) => item.name === response.name) ||
+      functionCalls[index]
+    const functionResponse = {
+      name: response.name,
+      response: parseToolResponsePayload(response.content),
+    }
+    const callId = call?.id || response.id
+    if (callId) functionResponse.id = callId
+    return { functionResponse }
+  })
+
+  const modelTurn =
+    Array.isArray(modelContent?.parts) && modelContent.parts.length
+      ? { role: modelContent.role || 'model', parts: modelContent.parts }
+      : {
+          role: 'model',
+          parts: (functionCalls || []).map((functionCall) => ({ functionCall })),
+        }
+
   return [
     ...geminiContents,
-    {
-      role: 'model',
-      parts: functionCalls.map((functionCall) => ({ functionCall })),
-    },
+    modelTurn,
     {
       role: 'user',
-      parts: toolResponses.map((response) => ({
-        functionResponse: {
-          name: response.name,
-          response:
-            typeof response.content === 'string'
-              ? JSON.parse(response.content)
-              : response.content,
-        },
-      })),
+      parts,
     },
   ]
 }
 
 async function extractEmotionsFromText(apiKey, text, signal) {
-  const body = {
-    systemInstruction: {
-      parts: [
-        {
-          text: 'Classify Elo\'s on-screen mood from the reply. Call express_emotions exactly once.',
-        },
-      ],
-    },
-    contents: [{ role: 'user', parts: [{ text: `Elo replied:\n${text}` }] }],
-    tools: [buildGeminiEmotionTool()],
-    toolConfig: {
-      functionCallingConfig: {
-        mode: 'ANY',
-        allowedFunctionNames: [EXPRESS_EMOTIONS_NAME],
+  try {
+    const body = {
+      systemInstruction: {
+        parts: [
+          {
+            text: 'Classify Elo\'s on-screen mood from the reply. Call express_emotions exactly once.',
+          },
+        ],
       },
-    },
-    generationConfig: {
-      temperature: 0.2,
-      maxOutputTokens: 128,
-    },
-  }
+      contents: [{ role: 'user', parts: [{ text: `Elo replied:\n${text}` }] }],
+      tools: [buildGeminiEmotionTool()],
+      toolConfig: {
+        functionCallingConfig: {
+          mode: 'ANY',
+          allowedFunctionNames: [EXPRESS_EMOTIONS_NAME],
+        },
+      },
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 128,
+      },
+    }
 
-  const payload = await postGemini(apiKey, body, signal)
-  const parts = payload?.candidates?.[0]?.content?.parts || []
-  const { calls } = collectGeminiFunctionCalls(parts)
-  const emotionCall = calls.find((call) => call.name === EXPRESS_EMOTIONS_NAME)
-  if (!emotionCall) return ['neutral']
-  const executed = await executeToolCalls([emotionCall], signal)
-  return executed.emotions || ['neutral']
+    const payload = await postGemini(apiKey, body, signal)
+    const parts = payload?.candidates?.[0]?.content?.parts || []
+    const { calls } = collectGeminiFunctionCalls(parts)
+    const emotionCall = calls.find(
+      (call) => normalizeToolName(call.name) === EXPRESS_EMOTIONS_NAME,
+    )
+    if (!emotionCall) return ['neutral']
+    const executed = await executeToolCalls([emotionCall], signal)
+    return executed.emotions || ['neutral']
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    return ['neutral']
+  }
 }
 
 async function resolveReply(apiKey, geminiContents, signal) {
@@ -314,11 +354,12 @@ async function resolveReply(apiKey, geminiContents, signal) {
 
       workingContents = buildToolFollowUpContents(
         workingContents,
+        result.modelContent,
         functionCalls,
         executed.responses,
       )
 
-      if (result.parsed.text) {
+      if (result.parsed.text && !executed.mcpUsed.length) {
         text = result.parsed.text
         break
       }

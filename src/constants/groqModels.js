@@ -56,6 +56,10 @@ export function isGroqCompoundModel(modelId) {
   return normalized.startsWith('groq/compound')
 }
 
+export function isGroqGptOssModel(modelId) {
+  return normalizeGroqModelId(modelId).includes('gpt-oss')
+}
+
 export function resolveGroqModelChoice(modelChoice, customModelId) {
   if (modelChoice === CUSTOM_GROQ_MODEL) {
     return normalizeGroqModelId(customModelId)

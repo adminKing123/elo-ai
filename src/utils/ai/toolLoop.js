@@ -4,6 +4,14 @@ import { SHOW_CONTENT_NAME, buildShowContentToolResultContent, parseShowContentA
 import { executeMcpTool, isMcpToolName } from '../mcp/mcpToolCatalog'
 import { normalizeEmotions } from '../eloText'
 
+/** Strip Harmony channel tokens gpt-oss sometimes glues onto tool names. */
+export function normalizeToolName(name) {
+  let value = String(name || '').trim()
+  const tokenAt = value.indexOf('<|')
+  if (tokenAt >= 0) value = value.slice(0, tokenAt)
+  return value.replace(/^functions\./, '').trim()
+}
+
 export async function executeToolCalls(calls, signal) {
   const mcpUsed = []
   const contentItems = []
@@ -14,7 +22,7 @@ export async function executeToolCalls(calls, signal) {
   const responses = []
 
   for (const call of calls) {
-    const name = call.name || call.function?.name
+    const name = normalizeToolName(call.name || call.function?.name)
     const rawArgs = call.args ?? call.function?.arguments
 
     if (name === EXPRESS_EMOTIONS_NAME) {
@@ -66,7 +74,14 @@ export async function executeToolCalls(calls, signal) {
           content: JSON.stringify({ ok: false, error: error.message || 'MCP tool failed.' }),
         })
       }
+      continue
     }
+
+    responses.push({
+      name: name || 'unknown',
+      id: call.id,
+      content: JSON.stringify({ ok: false, error: `Unknown tool "${name}".` }),
+    })
   }
 
   return {
@@ -86,7 +101,10 @@ export function collectGeminiFunctionCalls(parts = []) {
   for (const part of parts) {
     if (part?.text && !part.thought) text += part.text
     if (part?.functionCall?.name) {
-      calls.push(part.functionCall)
+      calls.push({
+        ...part.functionCall,
+        name: normalizeToolName(part.functionCall.name),
+      })
     }
   }
 

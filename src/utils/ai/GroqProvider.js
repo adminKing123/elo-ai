@@ -1,5 +1,9 @@
 import { ELO_SYSTEM_PROMPT } from '../../constants/elo'
-import { DEFAULT_GROQ_MODEL, isGroqCompoundModel } from '../../constants/groqModels'
+import {
+  DEFAULT_GROQ_MODEL,
+  isGroqCompoundModel,
+  isGroqGptOssModel,
+} from '../../constants/groqModels'
 import { getGroqModelId } from '../configStorage'
 import {
   historyContent,
@@ -9,14 +13,43 @@ import { appendMcpPrompt, loadMcpToolCatalog } from '../mcp/mcpToolCatalog'
 import { buildEloReplyResult, trimConversationContext } from './conversationUtils'
 import {
   buildOpenAiEmotionTool,
-  EXPRESS_EMOTIONS_NAME,
 } from './expressEmotionsTool'
 import { buildOpenAiActionTool } from './performActionTool'
 import { buildOpenAiShowContentTool } from './showContentTool'
-import { executeToolCalls } from './toolLoop'
+import { executeToolCalls, normalizeToolName } from './toolLoop'
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const GROQ_EMOTION_MODEL = 'openai/gpt-oss-20b'
+
+function isToolValidationError(error) {
+  const message = String(error.message || '').toLowerCase()
+  const code = String(error.payload?.error?.code || '').toLowerCase()
+  return (
+    error.status === 400 &&
+    (code === 'tool_use_failed' ||
+      message.includes('tool call validation failed') ||
+      message.includes('tool_use_failed') ||
+      message.includes('which was not in request.tools') ||
+      message.includes('did not call a tool'))
+  )
+}
+
+function sanitizeAssistantMessage(message) {
+  if (!message?.tool_calls?.length) return message
+  return {
+    ...message,
+    tool_calls: message.tool_calls.map((call) => {
+      if (!call?.function) return call
+      return {
+        ...call,
+        function: {
+          ...call.function,
+          name: normalizeToolName(call.function.name),
+        },
+      }
+    }),
+  }
+}
 
 async function postGroq(apiKey, body, signal) {
   const response = await fetch(GROQ_CHAT_URL, {
@@ -41,6 +74,33 @@ async function postGroq(apiKey, body, signal) {
   }
 
   return payload
+}
+
+async function postGroqWithToolRetry(apiKey, body, signal) {
+  let temperature = body.temperature ?? 0.85
+  let lastError = null
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const nextBody = { ...body, temperature }
+    try {
+      return await postGroq(apiKey, nextBody, signal)
+    } catch (error) {
+      lastError = error
+      if (error.name === 'AbortError') throw error
+      if (!isToolValidationError(error) || attempt === 2) break
+      temperature = Math.max(0.2, temperature - 0.3)
+    }
+  }
+
+  if (lastError && isToolValidationError(lastError) && body.tools) {
+    const fallback = { ...body, temperature: Math.max(0.2, (body.temperature ?? 0.85) - 0.4) }
+    delete fallback.tools
+    delete fallback.tool_choice
+    delete fallback.parallel_tool_calls
+    return postGroq(apiKey, fallback, signal)
+  }
+
+  throw lastError || new Error('Groq request failed.')
 }
 
 function buildGroqMessages(history, memory, userText, systemPrompt) {
@@ -69,10 +129,12 @@ function buildGroqMessages(history, memory, userText, systemPrompt) {
 }
 
 function parseGroqMessage(message) {
+  const sanitized = sanitizeAssistantMessage(message)
   return {
-    text: sanitizeSpokenText(message?.content || ''),
-    toolCalls: message?.tool_calls || [],
-    executedTools: message?.executed_tools || [],
+    text: sanitizeSpokenText(sanitized?.content || ''),
+    toolCalls: sanitized?.tool_calls || [],
+    executedTools: sanitized?.executed_tools || [],
+    message: sanitized,
   }
 }
 
@@ -126,33 +188,38 @@ async function summarizeConversation({ apiKey, oldMessages, previousMemory, sign
 }
 
 async function extractEmotionsFromText(apiKey, text, signal) {
-  const payload = await postGroq(
-    apiKey,
-    {
-      model: GROQ_EMOTION_MODEL,
-      temperature: 0.2,
-      max_tokens: 128,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'Classify Elo\'s on-screen mood from the reply. Call express_emotions exactly once.',
-        },
-        { role: 'user', content: `Elo replied:\n${text}` },
-      ],
-      tools: [buildOpenAiEmotionTool()],
-      tool_choice: {
-        type: 'function',
-        function: { name: EXPRESS_EMOTIONS_NAME },
+  try {
+    const payload = await postGroqWithToolRetry(
+      apiKey,
+      {
+        model: GROQ_EMOTION_MODEL,
+        temperature: 0.2,
+        max_tokens: 128,
+        reasoning_effort: 'low',
+        parallel_tool_calls: false,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Classify Elo\'s on-screen mood from the reply. Call express_emotions exactly once.',
+          },
+          { role: 'user', content: `Elo replied:\n${text}` },
+        ],
+        tools: [buildOpenAiEmotionTool()],
+        tool_choice: 'auto',
       },
-    },
-    signal,
-  )
+      signal,
+    )
 
-  const message = payload.choices?.[0]?.message || {}
-  if (!message.tool_calls?.length) return ['neutral']
-  const executed = await executeToolCalls(message.tool_calls, signal)
-  return executed.emotions || ['neutral']
+    const message = payload.choices?.[0]?.message || {}
+    const parsed = parseGroqMessage(message)
+    if (!parsed.toolCalls.length) return ['neutral']
+    const executed = await executeToolCalls(parsed.toolCalls, signal)
+    return executed.emotions || ['neutral']
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    return ['neutral']
+  }
 }
 
 async function resolveReply(apiKey, modelId, messages, signal, catalog) {
@@ -185,12 +252,15 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
         ...(catalog?.openAiTools || []),
       ]
       body.tool_choice = 'auto'
+      body.parallel_tool_calls = false
+      if (isGroqGptOssModel(modelId)) {
+        body.reasoning_effort = 'low'
+      }
     }
 
-    const payload = await postGroq(apiKey, body, signal)
+    const payload = await postGroqWithToolRetry(apiKey, body, signal)
     const choice = payload.choices?.[0]
-    const message = choice?.message || {}
-    const parsed = parseGroqMessage(message)
+    const parsed = parseGroqMessage(choice?.message || {})
 
     usage = payload.usage || usage
     if (parsed.executedTools.length) {
@@ -227,7 +297,7 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
 
       workingMessages = [
         ...workingMessages,
-        message,
+        parsed.message,
         ...executed.responses.map((response) => ({
           role: 'tool',
           tool_call_id: response.id,
