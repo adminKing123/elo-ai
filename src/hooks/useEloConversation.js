@@ -54,6 +54,8 @@ export function useEloConversation({
   const speakingRef = useRef(false)
   const lastReplyRef = useRef('')
   const listeningEnabledRef = useRef(false)
+  const emotionScheduleRef = useRef(['neutral'])
+  const speechWordCountRef = useRef(0)
 
   const addLog = useCallback((source, message, extra) => {
     setLogs((prev) => [...prev.slice(-300), createLog(source, message, extra)])
@@ -153,7 +155,10 @@ export function useEloConversation({
         addLog('elo', reply.text)
         setLastReply(reply.text)
         lastReplyRef.current = reply.text
-        onEmotion?.(reply.emotion)
+
+        const emotions = reply.emotions?.length ? reply.emotions : ['neutral']
+        emotionScheduleRef.current = emotions
+        onEmotion?.(emotions[0])
         onSpeechText?.(reply.text)
 
         if (!soundEnabled) {
@@ -174,8 +179,19 @@ export function useEloConversation({
           voiceId: getElevenLabsVoiceId(),
           text: reply.text,
           signal: controller.signal,
-          onWords: onSpeechWords,
-          onWordIndex: onSpeechWordIndex,
+          onWords: (words) => {
+            speechWordCountRef.current = Array.isArray(words) ? words.length : 0
+            onSpeechWords?.(words)
+          },
+          onWordIndex: (index) => {
+            onSpeechWordIndex?.(index)
+            const schedule = emotionScheduleRef.current
+            const total = speechWordCountRef.current
+            if (!schedule || schedule.length <= 1 || total <= 0) return
+            const segment = Math.max(1, Math.ceil(total / schedule.length))
+            const emotionIndex = Math.min(schedule.length - 1, Math.floor(index / segment))
+            onEmotion?.(schedule[emotionIndex])
+          },
         })
 
         if (turnId !== turnIdRef.current) return

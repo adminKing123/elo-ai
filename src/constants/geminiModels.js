@@ -10,6 +10,11 @@ export const GEMINI_MODEL_OPTIONS = [
     hint: 'Recommended · fast · great price-performance',
   },
   {
+    id: "gemini-3.6-flash",
+    label: "Gemini 3.6 Flash",
+    hint: "Recommended · fast · great price-performance",
+  },
+  {
     id: 'gemini-2.5-pro',
     label: 'Gemini 2.5 Pro',
     hint: 'Strongest reasoning and complex tasks',

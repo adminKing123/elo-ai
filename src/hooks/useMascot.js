@@ -315,9 +315,10 @@ export function useMascot() {
   )
 
   const applyAiEmotion = useCallback(
-    (emotionStr) => {
-      const next = emotionStr === 'talking' ? 'happy' : emotionStr
-      if (!EMOTIONS.includes(next)) return
+    (emotionInput) => {
+      const list = Array.isArray(emotionInput) ? emotionInput : [emotionInput]
+      const next = list.map((value) => (value === 'talking' ? 'happy' : value)).find(Boolean)
+      if (!next || !EMOTIONS.includes(next)) return
       activeEmotionRef.current = next
       setEmotionState(next)
       if (next === 'love') spawnFloatingHearts()
