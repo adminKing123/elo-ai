@@ -37,6 +37,9 @@ function Controls({
   onToggleMic,
   onStop,
   onUpdateConfig,
+  aiProvider,
+  aiProviderOptions,
+  onAiProviderChange,
 }) {
   const [talkInput, setTalkInput] = useState('')
 
@@ -144,6 +147,24 @@ function Controls({
       <button type="button" className="btn-cyber sound-toggle" onClick={onToggleSound}>
         {soundEnabled ? 'AUDIO ON' : 'AUDIO OFF'}
       </button>
+
+      <section className="controls-section">
+        <div className="controls-heading">
+          <span>AI PROVIDER</span>
+        </div>
+        <select
+          className="provider-select"
+          value={aiProvider}
+          onChange={(event) => onAiProviderChange?.(event.target.value)}
+          aria-label="AI provider"
+        >
+          {aiProviderOptions.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </section>
 
       <section className="controls-section">
         <div className="controls-heading">

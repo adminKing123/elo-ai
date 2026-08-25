@@ -27,6 +27,9 @@ function ConfigPanel({
   onToggleMic,
   onStop,
   onUpdateConfig,
+  aiProvider,
+  aiProviderOptions,
+  onAiProviderChange,
 }) {
   return (
     <>
@@ -80,6 +83,9 @@ function ConfigPanel({
             onToggleMic={onToggleMic}
             onStop={onStop}
             onUpdateConfig={onUpdateConfig}
+            aiProvider={aiProvider}
+            aiProviderOptions={aiProviderOptions}
+            onAiProviderChange={onAiProviderChange}
           />
         </div>
       </aside>

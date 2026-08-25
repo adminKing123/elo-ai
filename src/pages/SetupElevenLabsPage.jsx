@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   getElevenLabsApiKey,
   getElevenLabsVoiceId,
-  hasGeminiKey,
+  hasActiveAiKey,
   isFullyConfigured,
   saveElevenLabsConfig,
 } from '../utils/configStorage'
@@ -20,7 +20,7 @@ function SetupElevenLabsPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  if (!hasGeminiKey()) {
+  if (!hasActiveAiKey()) {
     return <Navigate to="/setup/gemini" replace />
   }
 

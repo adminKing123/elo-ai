@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import Mascot from '../components/Mascot'
 import ConfigPanel from '../components/ConfigPanel'
@@ -6,7 +6,10 @@ import LogsPanel from '../components/LogsPanel'
 import VoiceDock from '../components/MicButton'
 import { useMascot } from '../hooks/useMascot'
 import { useEloConversation } from '../hooks/useEloConversation'
-import { isFullyConfigured, hasGeminiKey } from '../utils/configStorage'
+import {
+  hasActiveAiKey,
+  isFullyConfigured,
+} from '../utils/configStorage'
 import '../App.css'
 
 function EmoPage() {
@@ -28,8 +31,14 @@ function EmoPage() {
     onStatus: mascot.setVoiceStatus,
   })
 
+  const { setAiProviderLabel } = mascot
+
+  useEffect(() => {
+    setAiProviderLabel(elo.aiProvider)
+  }, [elo.aiProvider, setAiProviderLabel])
+
   if (!isFullyConfigured()) {
-    if (!hasGeminiKey()) {
+    if (!hasActiveAiKey()) {
       return <Navigate to="/setup/gemini" replace />
     }
     return <Navigate to="/setup/elevenlabs" replace />
@@ -38,6 +47,12 @@ function EmoPage() {
   const handleReset = () => {
     elo.interruptSpeaking('reset')
     mascot.handleReset()
+  }
+
+  const handleAiProviderChange = (nextProvider) => {
+    if (elo.changeAiProvider(nextProvider)) {
+      setAiProviderLabel(nextProvider)
+    }
   }
 
   const handleUpdateConfig = () => {
@@ -143,6 +158,9 @@ function EmoPage() {
           onToggleMic={elo.toggleMic}
           onStop={elo.stopSpeaking}
           onUpdateConfig={handleUpdateConfig}
+          aiProvider={elo.aiProvider}
+          aiProviderOptions={elo.aiProviderOptions}
+          onAiProviderChange={handleAiProviderChange}
         />
       </div>
     </>

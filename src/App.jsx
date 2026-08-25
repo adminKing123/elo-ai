@@ -2,14 +2,14 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import EmoPage from './pages/EmoPage'
 import SetupElevenLabsPage from './pages/SetupElevenLabsPage'
 import SetupGeminiPage from './pages/SetupGeminiPage'
-import { hasGeminiKey, isFullyConfigured } from './utils/configStorage'
+import { hasActiveAiKey, isFullyConfigured } from './utils/configStorage'
 
 function RootRedirect() {
   if (isFullyConfigured()) {
     return <Navigate to="/emo" replace />
   }
 
-  if (hasGeminiKey()) {
+  if (hasActiveAiKey()) {
     return <Navigate to="/setup/elevenlabs" replace />
   }
 

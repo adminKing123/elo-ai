@@ -1,3 +1,6 @@
+import { DEFAULT_GEMINI_MODEL, normalizeGeminiModelId } from '../constants/geminiModels'
+import { DEFAULT_GROQ_MODEL, normalizeGroqModelId } from '../constants/groqModels'
+
 async function parseElevenLabsError(response) {
   const payload = await response.json().catch(() => ({}))
   const detail = payload.detail
@@ -8,8 +11,6 @@ async function parseElevenLabsError(response) {
 
   return null
 }
-
-import { DEFAULT_GEMINI_MODEL, normalizeGeminiModelId } from '../constants/geminiModels'
 
 export async function validateGeminiApiKey(apiKey, modelId = DEFAULT_GEMINI_MODEL) {
   const trimmed = apiKey.trim()
@@ -38,6 +39,42 @@ export async function validateGeminiApiKey(apiKey, modelId = DEFAULT_GEMINI_MODE
     const message =
       payload.error?.message ||
       `Gemini validation failed for model "${resolvedModel}" (${response.status}). Check your API key, model ID, and billing.`
+    throw new Error(message)
+  }
+
+  return true
+}
+
+export async function validateGroqApiKey(apiKey, modelId = DEFAULT_GROQ_MODEL) {
+  const trimmed = apiKey.trim()
+  if (!trimmed) {
+    throw new Error('Groq API key is required.')
+  }
+
+  const resolvedModel = normalizeGroqModelId(modelId)
+  if (!resolvedModel) {
+    throw new Error('Groq model ID is required.')
+  }
+
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${trimmed}`,
+    },
+    body: JSON.stringify({
+      model: resolvedModel,
+      messages: [{ role: 'user', content: 'Reply with OK only.' }],
+      max_tokens: 8,
+      temperature: 0,
+    }),
+  })
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}))
+    const message =
+      payload.error?.message ||
+      `Groq validation failed for model "${resolvedModel}" (${response.status}). Check your API key and model ID.`
     throw new Error(message)
   }
 

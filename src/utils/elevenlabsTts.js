@@ -1,4 +1,4 @@
-import { sanitizeSpokenText } from './geminiChat'
+import { sanitizeSpokenText } from './eloText'
 
 const TTS_MODELS = ['eleven_flash_v2_5', 'eleven_turbo_v2_5', 'eleven_multilingual_v2']
 

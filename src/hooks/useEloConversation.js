@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CONTEXT_TOKEN_BUDGET, ELO_GREET_CUE } from '../constants/elo'
 import { speakWithElevenLabs, stopElevenLabsTts } from '../utils/elevenlabsTts'
+import { generateEloReply, getEloAiDisplayName } from '../utils/eloChat'
+import { AI_PROVIDER_GROQ, AI_PROVIDER_OPTIONS, normalizeAiProviderId } from '../constants/aiProviders'
 import {
-  generateEloReply,
-} from '../utils/geminiChat'
-import {
+  getAiProviderId,
   getElevenLabsApiKey,
   getElevenLabsVoiceId,
-  getGeminiApiKey,
-  getGeminiModelId,
+  hasGroqKey,
+  hasGeminiKey,
+  saveAiProvider,
 } from '../utils/configStorage'
 import { useSpeechToText, isLikelyEcho } from './useSpeechToText'
 
@@ -36,7 +37,7 @@ export function useEloConversation({
   onStatus,
 }) {
   const [logs, setLogs] = useState(() => [
-    createLog('system', 'Elo online. Gemini 2.5 Flash + ElevenLabs ready.'),
+    createLog('system', `Elo online. ${getEloAiDisplayName()} + ElevenLabs ready.`),
   ])
   const [history, setHistory] = useState([])
   const [memory, setMemory] = useState('')
@@ -46,6 +47,7 @@ export function useEloConversation({
   const [lastUsage, setLastUsage] = useState(null)
   const [tokenEstimate, setTokenEstimate] = useState(0)
   const [lastReply, setLastReply] = useState('')
+  const [aiProvider, setAiProvider] = useState(() => getAiProviderId())
 
   const turnIdRef = useRef(0)
   const abortRef = useRef(null)
@@ -112,13 +114,15 @@ export function useEloConversation({
       onSpeechText?.('')
 
       try {
-        addLog('gemini', `Generating with ${getGeminiModelId()} (web allowed).`)
+        const providerId = getAiProviderId()
+        const modelLabel = getEloAiDisplayName(providerId)
+        addLog('gemini', `Generating with ${modelLabel}.`)
         const reply = await generateEloReply({
-          apiKey: getGeminiApiKey(),
           history: historyRef.current,
           memory: memoryRef.current,
           userText: text,
           signal: controller.signal,
+          providerId,
         })
 
         if (turnId !== turnIdRef.current) return
@@ -144,11 +148,18 @@ export function useEloConversation({
         }
 
         const usage = reply.usage || {}
+        const totalTokens =
+          usage.totalTokenCount ||
+          usage.total_tokens ||
+          reply.tokenEstimate
+        const promptTokens = usage.promptTokenCount || usage.prompt_tokens || '—'
+        const outputTokens =
+          usage.candidatesTokenCount || usage.completion_tokens || '—'
         addLog(
           'gemini',
-          `Reply ready • ${usage.totalTokenCount || reply.tokenEstimate} tokens`,
+          `Reply ready • ${totalTokens} tokens`,
           {
-            detail: `prompt ${usage.promptTokenCount || '—'} / output ${usage.candidatesTokenCount || '—'}`,
+            detail: `prompt ${promptTokens} / output ${outputTokens}`,
           },
         )
 
@@ -320,8 +331,32 @@ export function useEloConversation({
     addLog('system', 'Conversation memory cleared.')
   }, [addLog, interruptSpeaking])
 
+  const changeAiProvider = useCallback(
+    (nextProvider) => {
+      const normalized = normalizeAiProviderId(nextProvider)
+      const hasKey = normalized === AI_PROVIDER_GROQ ? hasGroqKey() : hasGeminiKey()
+      if (!hasKey) {
+        addLog(
+          'error',
+          `No ${normalized} API key saved. Open Update Config to add one.`,
+          { level: 'error' },
+        )
+        return false
+      }
+
+      saveAiProvider(normalized)
+      setAiProvider(normalized)
+      addLog('system', `Switched AI provider to ${normalized}.`)
+      return true
+    },
+    [addLog],
+  )
+
   const contextPercent = useMemo(() => {
-    const tokens = lastUsage?.promptTokenCount || tokenEstimate
+    const tokens =
+      lastUsage?.promptTokenCount ||
+      lastUsage?.prompt_tokens ||
+      tokenEstimate
     return Math.min(100, Math.round((tokens / CONTEXT_TOKEN_BUDGET) * 100))
   }, [lastUsage, tokenEstimate])
 
@@ -340,6 +375,9 @@ export function useEloConversation({
     interimTranscript: speech.interimTranscript,
     sttSupported: speech.supported,
     sttError: speech.error,
+    aiProvider,
+    aiProviderOptions: AI_PROVIDER_OPTIONS,
+    changeAiProvider,
     addLog,
     sendUserMessage,
     greet,

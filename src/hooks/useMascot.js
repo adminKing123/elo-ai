@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { playEmotionSound, playRoboVoiceTone, playSound } from '../utils/audio'
-import { sanitizeSpokenText } from '../utils/geminiChat'
+import { getEloAiDisplayName } from '../utils/eloChat'
+import { sanitizeSpokenText } from '../utils/eloText'
 
 const PRESET_PHRASES = [
   'HELLO HUMAN! I AM ELO.',
@@ -51,6 +52,11 @@ export function useMascot() {
   const speakIntervalRef = useRef(null)
   const hideSpeechTimerRef = useRef(null)
   const timersRef = useRef([])
+  const aiLabelRef = useRef('GEMINI')
+
+  const setAiProviderLabel = useCallback((providerId) => {
+    aiLabelRef.current = getEloAiDisplayName(providerId).split(' · ')[0].toUpperCase()
+  }, [])
 
   const addTimer = useCallback((id) => {
     timersRef.current.push(id)
@@ -381,7 +387,7 @@ export function useMascot() {
     const labels = {
       idle: `${activeEmotionRef.current.toUpperCase()} // ACTIVE`,
       listening: 'LISTENING // MIC OPEN',
-      thinking: 'THINKING // GEMINI 2.5 FLASH',
+      thinking: `THINKING // ${aiLabelRef.current}`,
       speaking: 'SPEAKING // ELEVENLABS',
     }
     setMoodText(labels[status] || labels.idle)
@@ -468,6 +474,7 @@ export function useMascot() {
     handleSendTalk,
     emotion,
     applyAiEmotion,
+    setAiProviderLabel,
     setAiSpeechText,
     setSpeechWordsTimed,
     setActiveSpeechWordIndex,
