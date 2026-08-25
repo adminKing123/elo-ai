@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import {
+  CUSTOM_ELEVENLABS_VOICE,
+  ELEVENLABS_VOICE_OPTIONS,
+  formatElevenLabsVoiceLabel,
+  getInitialElevenLabsVoiceFormState,
+  resolveElevenLabsVoiceChoice,
+} from '../constants/elevenLabsVoices'
+import {
   getElevenLabsApiKey,
   getElevenLabsVoiceId,
   hasActiveAiKey,
@@ -15,10 +22,18 @@ function SetupElevenLabsPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const isUpdate = searchParams.get('update') === '1'
+  const initialVoice = getInitialElevenLabsVoiceFormState(getElevenLabsVoiceId())
+
   const [apiKey, setApiKey] = useState(getElevenLabsApiKey())
-  const [voiceId, setVoiceId] = useState(getElevenLabsVoiceId())
+  const [voiceChoice, setVoiceChoice] = useState(initialVoice.voiceChoice)
+  const [customVoiceId, setCustomVoiceId] = useState(initialVoice.customVoiceId)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  const selectedVoice =
+    ELEVENLABS_VOICE_OPTIONS.find((option) => option.voiceId === voiceChoice) ||
+    ELEVENLABS_VOICE_OPTIONS[0]
+  const showCustomVoiceField = voiceChoice === CUSTOM_ELEVENLABS_VOICE
 
   if (!hasActiveAiKey()) {
     return <Navigate to="/setup/gemini" replace />
@@ -31,6 +46,13 @@ function SetupElevenLabsPage() {
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
+
+    const voiceId = resolveElevenLabsVoiceChoice(voiceChoice, customVoiceId)
+    if (voiceChoice === CUSTOM_ELEVENLABS_VOICE && !customVoiceId.trim()) {
+      setError('Enter a custom ElevenLabs voice ID.')
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -62,8 +84,8 @@ function SetupElevenLabsPage() {
           <h1 className="setup-title">ELEVENLABS VOICE</h1>
           <p className="setup-description">
             {isUpdate
-              ? 'Update your ElevenLabs API key and Voice ID for Elo.'
-              : 'Add your ElevenLabs API key and Voice ID so Elo can speak with your chosen voice.'}
+              ? 'Update your ElevenLabs API key and voice for Elo.'
+              : 'Add your ElevenLabs API key and pick a voice so Elo can speak.'}
           </p>
 
           <form className="setup-form" onSubmit={handleSubmit}>
@@ -82,17 +104,45 @@ function SetupElevenLabsPage() {
             </div>
 
             <div className="setup-field">
-              <label htmlFor="elevenlabs-voice-id">Voice ID</label>
-              <SetupInput
-                id="elevenlabs-voice-id"
-                value={voiceId}
-                onChange={(event) => setVoiceId(event.target.value)}
-                placeholder="e.g. 21m00Tcm4TlvDq8ikWAM"
-                autoComplete="off"
-                required
+              <label htmlFor="elevenlabs-voice">Voice</label>
+              <select
+                id="elevenlabs-voice"
+                className="setup-select"
+                value={voiceChoice}
+                onChange={(event) => setVoiceChoice(event.target.value)}
                 disabled={loading}
-              />
+              >
+                {ELEVENLABS_VOICE_OPTIONS.map((option) => (
+                  <option key={option.voiceId} value={option.voiceId}>
+                    {formatElevenLabsVoiceLabel(option)}
+                  </option>
+                ))}
+              </select>
+              <p className="setup-field-hint">{selectedVoice.blurb}</p>
             </div>
+
+            {showCustomVoiceField && (
+              <div className="setup-field">
+                <label htmlFor="elevenlabs-custom-voice-id">Custom Voice ID</label>
+                <SetupInput
+                  id="elevenlabs-custom-voice-id"
+                  value={customVoiceId}
+                  onChange={(event) => setCustomVoiceId(event.target.value)}
+                  placeholder="e.g. 21m00Tcm4TlvDq8ikWAM"
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                  disabled={loading}
+                />
+                <p className="setup-field-hint">
+                  Paste the voice ID from your{' '}
+                  <a href="https://elevenlabs.io/app/voice-library" target="_blank" rel="noreferrer">
+                    ElevenLabs voice library
+                  </a>
+                  .
+                </p>
+              </div>
+            )}
 
             {error && <p className="setup-error">{error}</p>}
 
@@ -103,7 +153,7 @@ function SetupElevenLabsPage() {
                 onClick={handleBack}
                 disabled={loading}
               >
-                {isUpdate ? 'EDIT GEMINI' : 'BACK'}
+                {isUpdate ? 'EDIT AI PROVIDER' : 'BACK'}
               </button>
               {isUpdate && (
                 <button
@@ -126,11 +176,11 @@ function SetupElevenLabsPage() {
           </form>
 
           <p className="setup-hint">
-            Find your API key and Voice ID in the{' '}
+            Get an API key from the{' '}
             <a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noreferrer">
               ElevenLabs dashboard
             </a>
-            . Voice ID is shown on each voice&apos;s settings page.
+            . Preset voices work with any account that has Text to Speech access.
           </p>
         </div>
       </div>
