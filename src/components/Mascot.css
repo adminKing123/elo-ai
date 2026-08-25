@@ -159,14 +159,16 @@
 
 /* LOVE */
 .mascot-container.love .eye {
+  width: 96px;
+  height: 96px;
   background-color: #ff3388;
   box-shadow:
     0 0 35px #ff3388,
     inset 0 0 15px #ffffff;
   clip-path: path(
-    'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'
+    'M48 85.4l-5.8-5.28C21.6 61.44 8 49.12 8 34 8 21.68 17.68 12 30 12c6.96 0 13.64 3.24 18 8.36C52.36 15.24 59.04 12 66 12 78.32 12 88 21.68 88 34c0 15.12-13.6 27.44-34.2 46.16L48 85.4z'
   );
-  transform: scale(3.5);
+  transform: none;
   border-radius: 0;
 }
 
@@ -616,6 +618,14 @@
 
   .mascot-container.neutral .eye {
     height: 80px;
+  }
+
+  .mascot-container.love .eye {
+    width: 80px;
+    height: 80px;
+    clip-path: path(
+      'M40 71.17l-4.83-4.4C18 51.2 6.67 40.93 6.67 28.33 6.67 18.07 14.73 10 25 10c5.8 0 11.37 2.7 15 6.97C43.63 12.7 49.2 10 55 10 65.27 10 73.33 18.07 73.33 28.33c0 12.6-11.33 22.87-28.5 38.47L40 71.17z'
+    );
   }
 
   .speech-marquee {
