@@ -38,6 +38,15 @@ export function buildOpenAiActionTool() {
   }
 }
 
+function flattenActionValues(raw) {
+  if (raw == null || raw === '') return []
+  if (Array.isArray(raw)) return raw.flatMap(flattenActionValues)
+  const text = String(raw).trim()
+  if (!text) return []
+  if (/[,|/]/.test(text)) return text.split(/[,|/]+/).flatMap(flattenActionValues)
+  return [text]
+}
+
 export function parseActionToolArgs(rawArgs) {
   const args =
     typeof rawArgs === 'string'
@@ -50,14 +59,19 @@ export function parseActionToolArgs(rawArgs) {
         })()
       : rawArgs || {}
 
-  const raw = args.actions ?? (args.action != null ? [args.action] : [])
-  const list = Array.isArray(raw) ? raw : [raw]
-  return list
+  return flattenActionValues(args.actions ?? args.action)
     .map((value) => String(value || '').trim().toLowerCase())
     .filter((value) => ACTION_SET.has(value))
 }
 
 export function buildActionToolResultContent(actions) {
+  if (!actions.length) {
+    return JSON.stringify({
+      ok: false,
+      actions: [],
+      error: `No valid actions. Use only: ${MASCOT_ACTIONS.join(', ')}.`,
+    })
+  }
   return JSON.stringify({
     ok: true,
     actions,

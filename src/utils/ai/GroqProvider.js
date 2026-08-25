@@ -252,7 +252,9 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
         ...(catalog?.openAiTools || []),
       ]
       body.tool_choice = 'auto'
-      body.parallel_tool_calls = false
+      // gpt-oss Harmony often glues channel tokens onto tool names when
+      // several tools fire at once; Llama can call emotion + action together.
+      body.parallel_tool_calls = !isGroqGptOssModel(modelId)
       if (isGroqGptOssModel(modelId)) {
         body.reasoning_effort = 'low'
       }
