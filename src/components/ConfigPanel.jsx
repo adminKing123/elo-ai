@@ -21,6 +21,7 @@ function ConfigPanel({
   onDance,
   onShower,
   onPoke,
+  onReset,
   onSendTalk,
   onToggleSound,
   onToggleMic,
@@ -79,6 +80,7 @@ function ConfigPanel({
             onDance={onDance}
             onShower={onShower}
             onPoke={onPoke}
+            onReset={onReset}
             onSendTalk={onSendTalk}
             onToggleSound={onToggleSound}
             onToggleMic={onToggleMic}

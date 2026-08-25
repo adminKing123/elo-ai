@@ -34,6 +34,7 @@ const ACTION_HOLD_MS = {
   dance: 2500,
   shower: 5600,
   poke: 900,
+  reset: 400,
 }
 
 export function useMascot() {
@@ -316,6 +317,22 @@ export function useMascot() {
     actionQueueRef.current = []
   }, [])
 
+  const handleReset = useCallback(() => {
+    stopActionQueue()
+    clearAllTimers()
+    clearSpecialModes()
+    isSpeakingRef.current = false
+    isShoweringRef.current = false
+    setShowSpeech(false)
+    setShowTalkingMouth(false)
+    setSpeechWords([])
+    setActiveSpeechWord(-1)
+    setHearts([])
+    setShowerDrops([])
+    setEmotion('neutral')
+    setMoodText('NEUTRAL // READY')
+  }, [clearAllTimers, clearSpecialModes, setEmotion, stopActionQueue])
+
   const performMascotActions = useCallback(
     (names) => {
       stopActionQueue()
@@ -332,6 +349,7 @@ export function useMascot() {
           if (!isDancingRef.current) handleDance()
         } else if (action === 'shower') handleShower()
         else if (action === 'poke') handlePoke()
+        else if (action === 'reset') handleReset()
       }
 
       const drain = () => {
@@ -346,24 +364,18 @@ export function useMascot() {
       actionQueueRef.current = list
       drain()
     },
-    [addTimer, handleDance, handleGlitch, handlePoke, handleScan, handleShower, handleWink, stopActionQueue],
+    [
+      addTimer,
+      handleDance,
+      handleGlitch,
+      handlePoke,
+      handleReset,
+      handleScan,
+      handleShower,
+      handleWink,
+      stopActionQueue,
+    ],
   )
-
-  const handleReset = useCallback(() => {
-    stopActionQueue()
-    clearAllTimers()
-    clearSpecialModes()
-    isSpeakingRef.current = false
-    isShoweringRef.current = false
-    setShowSpeech(false)
-    setShowTalkingMouth(false)
-    setSpeechWords([])
-    setActiveSpeechWord(-1)
-    setHearts([])
-    setShowerDrops([])
-    setEmotion('neutral')
-    setMoodText('NEUTRAL // READY')
-  }, [clearAllTimers, clearSpecialModes, setEmotion, stopActionQueue])
 
 
   const handleSpeak = useCallback(() => {

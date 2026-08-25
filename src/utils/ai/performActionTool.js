@@ -7,7 +7,7 @@ const ACTION_SET = new Set(MASCOT_ACTIONS)
 export const PERFORM_ACTION_SCHEMA = {
   name: PERFORM_ACTION_NAME,
   description:
-    "Play Elo's on-screen body action(s). Use when it fits the moment: wink, scan, glitch, dance, shower, or poke. Call at most once per reply.",
+    "Play Elo's on-screen body action(s). Use when it fits the moment: wink, scan, glitch, dance, shower, poke, or reset. Call at most once per reply.",
   parameters: {
     type: 'object',
     properties: {
@@ -18,7 +18,7 @@ export const PERFORM_ACTION_SCHEMA = {
           enum: MASCOT_ACTIONS,
         },
         description:
-          'One or more actions to play in order. wink, scan, glitch, dance, shower, poke.',
+          'One or more actions to play in order. wink, scan, glitch, dance, shower, poke, reset.',
       },
     },
     required: ['actions'],
