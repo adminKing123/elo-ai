@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import Mascot from '../components/Mascot'
 import ConfigPanel from '../components/ConfigPanel'
+import ContentStackPanel from '../components/ContentStackPanel'
 import LogsPanel from '../components/LogsPanel'
 import VoiceDock from '../components/MicButton'
+import { useContentStack } from '../hooks/useContentStack'
+import { useHorizontalSplit } from '../hooks/useHorizontalSplit'
 import { useMascot } from '../hooks/useMascot'
 import { useEloConversation } from '../hooks/useEloConversation'
 import {
@@ -15,8 +18,24 @@ import '../App.css'
 function EmoPage() {
   const navigate = useNavigate()
   const mascot = useMascot()
+  const contentStack = useContentStack()
+  const {
+    stageRef,
+    splitStyle,
+    isDragging,
+    startDrag,
+    onDrag,
+    endDrag,
+  } = useHorizontalSplit(contentStack.hasTabs)
   const [configOpen, setConfigOpen] = useState(false)
   const [logsOpen, setLogsOpen] = useState(false)
+
+  const handleContentTabs = useCallback(
+    (tabs) => {
+      contentStack.pushTabs(tabs)
+    },
+    [contentStack],
+  )
 
   const elo = useEloConversation({
     soundEnabled: mascot.soundEnabled,
@@ -29,6 +48,7 @@ function EmoPage() {
       mascot.setAiSpeaking(speaking)
     },
     onStatus: mascot.setVoiceStatus,
+    onContentTabs: handleContentTabs,
   })
 
   const { setAiProviderLabel } = mascot
@@ -47,6 +67,7 @@ function EmoPage() {
   const handleReset = () => {
     elo.interruptSpeaking('reset')
     mascot.handleReset()
+    contentStack.clearStack()
   }
 
   const handleAiProviderChange = (nextProvider) => {
@@ -68,24 +89,72 @@ function EmoPage() {
     .filter(Boolean)
     .join(' ')
 
+  const stageClassName = [
+    'app-stage',
+    contentStack.hasTabs && 'app-stage-split',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  const screenClasses = [
+    mascot.screenClasses,
+    contentStack.hasTabs && 'display-screen-split',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  const mascotNode = (
+    <Mascot
+      screenClasses={screenClasses}
+      mascotClasses={`${mascot.mascotClasses} ${extraMascotClass}`.trim()}
+      speechText={mascot.speechText}
+      speechWords={mascot.speechWords}
+      activeSpeechWord={mascot.activeSpeechWord}
+      showSpeech={mascot.showSpeech}
+      hearts={mascot.hearts}
+      showerDrops={mascot.showerDrops}
+      voiceStatus={elo.status}
+      interimTranscript={elo.interimTranscript}
+      onPoke={mascot.handlePoke}
+    />
+  )
+
   return (
     <>
       <div className="scanlines" aria-hidden="true" />
 
-      <div className="app">
-        <Mascot
-          screenClasses={mascot.screenClasses}
-          mascotClasses={`${mascot.mascotClasses} ${extraMascotClass}`.trim()}
-          speechText={mascot.speechText}
-          speechWords={mascot.speechWords}
-          activeSpeechWord={mascot.activeSpeechWord}
-          showSpeech={mascot.showSpeech}
-          hearts={mascot.hearts}
-          showerDrops={mascot.showerDrops}
-          voiceStatus={elo.status}
-          interimTranscript={elo.interimTranscript}
-          onPoke={mascot.handlePoke}
-        />
+      <div className={`app ${contentStack.hasTabs ? 'app-with-content' : ''}`}>
+        <div
+          ref={stageRef}
+          className={stageClassName}
+          style={splitStyle}
+        >
+          {contentStack.hasTabs ? (
+            <>
+              <div className="split-pane-left">{mascotNode}</div>
+
+              <div
+                className={`split-pane-resizer ${isDragging ? 'dragging' : ''}`}
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize content panel"
+                onPointerDown={startDrag}
+                onPointerMove={onDrag}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+              />
+
+              <ContentStackPanel
+                tabs={contentStack.tabs}
+                activeTabId={contentStack.activeTabId}
+                onSelectTab={contentStack.setActiveTabId}
+                onCloseTab={contentStack.closeTab}
+              />
+            </>
+          ) : (
+            mascotNode
+          )}
+        </div>
 
         <div className="panel-dock">
           {!logsOpen && (

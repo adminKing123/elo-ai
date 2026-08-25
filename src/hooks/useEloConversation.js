@@ -4,6 +4,7 @@ import { speakWithElevenLabs, stopElevenLabsTts } from '../utils/elevenlabsTts'
 import { generateEloReply, getEloAiDisplayName } from '../utils/eloChat'
 import { AI_PROVIDER_GROQ, AI_PROVIDER_OPTIONS, normalizeAiProviderId } from '../constants/aiProviders'
 import { decodeMcpToolName } from '../constants/mcpServers'
+import { createWebSearchTab } from '../utils/contentStack'
 import {
   getAiProviderId,
   getElevenLabsApiKey,
@@ -38,6 +39,7 @@ export function useEloConversation({
   onSpeechWordIndex,
   onSpeakingChange,
   onStatus,
+  onContentTabs,
 }) {
   const [logs, setLogs] = useState(() => [
     createLog('system', `Elo online. ${getEloAiDisplayName()} + ElevenLabs ready.`),
@@ -162,6 +164,19 @@ export function useEloConversation({
           )
         }
 
+        const contentTabs = [...(reply.contentTabs || [])]
+        if (reply.usedWeb && !contentTabs.some((tab) => tab.type === 'web')) {
+          const webTab = createWebSearchTab({
+            webQueries: reply.webQueries || [],
+            webSources: reply.webSources || [],
+          })
+          if (webTab) contentTabs.push(webTab)
+        }
+        if (contentTabs.length) {
+          onContentTabs?.(contentTabs)
+          addLog('system', `Content tabs opened: ${contentTabs.length}`)
+        }
+
         const usage = reply.usage || {}
         const totalTokens =
           usage.totalTokenCount ||
@@ -248,6 +263,7 @@ export function useEloConversation({
     },
     [
       addLog,
+      onContentTabs,
       onEmotion,
       onSpeakingChange,
       onSpeechText,

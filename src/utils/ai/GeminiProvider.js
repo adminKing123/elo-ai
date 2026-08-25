@@ -17,6 +17,9 @@ import {
   buildGeminiEmotionTool,
   EXPRESS_EMOTIONS_NAME,
 } from './expressEmotionsTool'
+import {
+  buildGeminiShowContentTool,
+} from './showContentTool'
 import { collectGeminiFunctionCalls, executeToolCalls } from './toolLoop'
 
 function extractPartText(parts = []) {
@@ -87,8 +90,13 @@ function buildGeminiContents(history, memory, userText) {
 
 function buildGeminiToolBundle(catalog) {
   const emotionDecls = buildGeminiEmotionTool().functionDeclarations || []
+  const showContentDecls = buildGeminiShowContentTool().functionDeclarations || []
   return {
-    functionDeclarations: [...emotionDecls, ...(catalog?.geminiDeclarations || [])],
+    functionDeclarations: [
+      ...emotionDecls,
+      ...showContentDecls,
+      ...(catalog?.geminiDeclarations || []),
+    ],
   }
 }
 
@@ -127,11 +135,18 @@ function unwrapCandidate(payload) {
       .map((chunk) => chunk?.web?.title || chunk?.web?.uri)
       .filter(Boolean),
   ]
+  const webSources = (grounding.groundingChunks || [])
+    .map((chunk) => ({
+      title: chunk?.web?.title || '',
+      uri: chunk?.web?.uri || '',
+    }))
+    .filter((source) => source.title || source.uri)
 
   return {
     parsed,
     usage: payload.usageMetadata || {},
     webQueries: [...new Set(webQueries)],
+    webSources,
     usedWeb: Boolean(
       grounding.webSearchQueries?.length ||
         grounding.groundingChunks?.length ||
@@ -248,9 +263,11 @@ async function resolveReply(apiKey, geminiContents, signal) {
   let text = ''
   let usage = {}
   let webQueries = []
+  let webSources = []
   let usedWeb = false
   let emotionToolCalled = false
   const mcpToolsUsed = []
+  const contentTabs = []
 
   for (let step = 0; step < 8; step += 1) {
     const result = await generateWithFallback(apiKey, workingContents, signal, {
@@ -259,6 +276,16 @@ async function resolveReply(apiKey, geminiContents, signal) {
     })
     usage = result.usage
     webQueries = [...new Set([...webQueries, ...result.webQueries])]
+    if (result.webSources?.length) {
+      const seen = new Set(webSources.map((source) => source.uri || source.title))
+      for (const source of result.webSources) {
+        const key = source.uri || source.title
+        if (key && !seen.has(key)) {
+          seen.add(key)
+          webSources.push(source)
+        }
+      }
+    }
     usedWeb = usedWeb || result.usedWeb
 
     const { functionCalls } = result.parsed
@@ -271,6 +298,9 @@ async function resolveReply(apiKey, geminiContents, signal) {
       }
       if (executed.mcpUsed.length) {
         mcpToolsUsed.push(...executed.mcpUsed)
+      }
+      if (executed.contentItems?.length) {
+        contentTabs.push(...executed.contentItems)
       }
 
       workingContents = buildToolFollowUpContents(
@@ -303,9 +333,11 @@ async function resolveReply(apiKey, geminiContents, signal) {
     text: text || 'I am here.',
     usage,
     webQueries,
+    webSources,
     usedWeb,
     usedMcp: mcpToolsUsed.length > 0,
     mcpToolsUsed: [...new Set(mcpToolsUsed)],
+    contentTabs,
   }
 }
 

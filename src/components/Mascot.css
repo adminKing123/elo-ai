@@ -601,6 +601,33 @@
   transition: all 0.08s ease-in-out !important;
 }
 
+.display-screen-split {
+  justify-content: center;
+}
+
+.display-screen-split .mascot-container {
+  transform: scale(0.92);
+  transform-origin: center center;
+}
+
+.display-screen-split .speech-marquee {
+  width: min(100%, 360px);
+}
+
+.display-screen-split .voice-status {
+  bottom: 108px;
+}
+
+@media (max-width: 900px) {
+  .display-screen-split .mascot-container {
+    transform: scale(0.85);
+  }
+
+  .display-screen-split .speech-marquee {
+    width: calc(100vw - 24px);
+  }
+}
+
 @media (max-width: 640px) {
   .mascot-container {
     width: 280px;

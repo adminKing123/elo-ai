@@ -11,6 +11,7 @@ import {
   buildOpenAiEmotionTool,
   EXPRESS_EMOTIONS_NAME,
 } from './expressEmotionsTool'
+import { buildOpenAiShowContentTool } from './showContentTool'
 import { executeToolCalls } from './toolLoop'
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
@@ -80,6 +81,22 @@ function collectWebQueries(executedTools = []) {
     .filter(Boolean)
 }
 
+function collectWebSources(executedTools = []) {
+  const sources = []
+  for (const tool of executedTools) {
+    const results = tool?.search_results?.results || tool?.search_results?.sources || []
+    if (Array.isArray(results)) {
+      for (const result of results) {
+        sources.push({
+          title: result?.title || result?.name || '',
+          uri: result?.url || result?.link || result?.uri || '',
+        })
+      }
+    }
+  }
+  return sources.filter((source) => source.title || source.uri)
+}
+
 async function summarizeConversation({ apiKey, oldMessages, previousMemory, signal }) {
   const transcript = oldMessages
     .map((message) => {
@@ -144,9 +161,11 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
   let text = ''
   let usage = {}
   let webQueries = []
+  let webSources = []
   let usedWeb = false
   let emotionToolCalled = false
   const mcpToolsUsed = []
+  const contentTabs = []
 
   for (let step = 0; step < 8; step += 1) {
     const body = {
@@ -157,7 +176,11 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
     }
 
     if (!compound) {
-      body.tools = [buildOpenAiEmotionTool(), ...(catalog?.openAiTools || [])]
+      body.tools = [
+        buildOpenAiEmotionTool(),
+        buildOpenAiShowContentTool(),
+        ...(catalog?.openAiTools || []),
+      ]
       body.tool_choice = 'auto'
     }
 
@@ -170,6 +193,17 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
     if (parsed.executedTools.length) {
       usedWeb = true
       webQueries = [...new Set([...webQueries, ...collectWebQueries(parsed.executedTools)])]
+      const nextSources = collectWebSources(parsed.executedTools)
+      if (nextSources.length) {
+        const seen = new Set(webSources.map((source) => source.uri || source.title))
+        for (const source of nextSources) {
+          const key = source.uri || source.title
+          if (key && !seen.has(key)) {
+            seen.add(key)
+            webSources.push(source)
+          }
+        }
+      }
     }
 
     if (parsed.toolCalls.length) {
@@ -180,6 +214,9 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
       }
       if (executed.mcpUsed.length) {
         mcpToolsUsed.push(...executed.mcpUsed)
+      }
+      if (executed.contentItems?.length) {
+        contentTabs.push(...executed.contentItems)
       }
 
       workingMessages = [
@@ -217,9 +254,11 @@ async function resolveReply(apiKey, modelId, messages, signal, catalog) {
     text: text || 'I am here.',
     usage,
     webQueries,
+    webSources,
     usedWeb,
     usedMcp: mcpToolsUsed.length > 0,
     mcpToolsUsed: [...new Set(mcpToolsUsed)],
+    contentTabs,
   }
 }
 
